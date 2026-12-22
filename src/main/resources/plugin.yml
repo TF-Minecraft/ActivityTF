@@ -3,8 +3,9 @@ version: ${project.version}
 name: activity
 author: Justin
 api-version: '1.21.10'
+depend: [TLibs]
 softdepend: [VotingPlugin, MusicalInstruments, geiger_counter, MMOCore, MMOItems, MythicLib, PlaceholderAPI,
-             VFBuilders, RPCharacters, InteractibleFurniture, SimpleFactions, AdvancedCrafting, TLibs, Archaeo,
+             VFBuilders, RPCharacters, InteractibleFurniture, SimpleFactions, AdvancedCrafting, Archaeo,
              MarketBlock, Games, Cooking, ItemsAdder, BreweryX, Research, Recycler]
 commands:
   activity:

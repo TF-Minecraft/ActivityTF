@@ -924,7 +924,6 @@ daily-reward:
   #   vip: DIAMOND
 
 gui:
-  title: "&8Weekly Activity"
   # Short names for reward pools in the weekly icon's "Later this week" list, e.g.
   #   pool_act1: "#7f7d80Act materials"
   #   pool_skin: "#b8906eItem Skin Scroll"

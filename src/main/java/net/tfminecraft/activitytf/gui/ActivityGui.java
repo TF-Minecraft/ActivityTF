@@ -26,6 +26,7 @@ import net.tfminecraft.activitytf.models.RewardEntry;
 import net.tfminecraft.activitytf.utils.Bar;
 import net.tfminecraft.activitytf.utils.ItemPath;
 import net.tfminecraft.activitytf.utils.Utils;
+import net.tfminecraft.tlibs.feedback.Arg;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -86,7 +87,7 @@ public class ActivityGui implements Listener {
         PlayerData data = manager.tasks(player.getUniqueId());
 
         Marker marker = new Marker();
-        Inventory inventory = Bukkit.createInventory(marker, SIZE, Utils.colorize(config.guiTitle()));
+        Inventory inventory = Bukkit.createInventory(marker, SIZE, messages.title("gui.title"));
         marker.inventory = inventory;
 
         inventory.setItem(DAILY_BAR_SLOT, dailyBarItem(config, messages, data));
@@ -156,7 +157,7 @@ public class ActivityGui implements Listener {
             config.rewardMultiplier(), config.multiplierPools(), config::rewardPool, config::poolDisplayName));
 
         return item(Material.EXPERIENCE_BOTTLE,
-            messages.get("gui.bar-name", "%points%", data.points(), "%max%", config.barMax()),
+            messages.get("gui.bar-name", Arg.text("points", data.points()), Arg.text("max", config.barMax())),
             lore);
     }
 
@@ -175,24 +176,23 @@ public class ActivityGui implements Listener {
         boolean noteShown = false;
         String pool = poolOf(drops.get(next));
         if (pool == null) {
-            lore.add(messages.get("gui.bar-lore-reward", "%points%", next, "%reward%",
-                Utils.colorize(fixedDisplay(drops.get(next), multiplier))));
+            lore.add(messages.get("gui.bar-lore-reward", Arg.text("points", next), Arg.trusted("reward", fixedDisplay(drops.get(next), multiplier))));
         } else {
-            lore.add(messages.get("gui.bar-lore-next-options", "%points%", next));
-            RewardPreview.Preview preview = RewardPreview.preview(entries(pools, pool));
+            lore.add(messages.get("gui.bar-lore-next-options", Arg.text("points", next)));
+            RewardPreview.Preview preview = RewardPreview.preview(entries(pools, pool), messages.get("gui.reward-other"));
             List<String> rewards = preview.lines();
             if (rewards.isEmpty()) {
                 lore.add(messages.get("gui.reward-preview-unavailable"));
             } else {
                 int draws = draws(pool, multiplier, multiplierPools);
                 lore.add(messages.get(draws == 1 ? "gui.reward-preview-one" : "gui.reward-preview-many",
-                    "%count%", draws));
+                    Arg.text("count", draws)));
                 int shown = Math.min(MAX_PREVIEW_LINES, rewards.size());
                 for (String reward : rewards.subList(0, shown)) {
                     lore.add(Utils.colorize(reward));
                 }
                 if (shown < rewards.size()) {
-                    lore.add(messages.get("gui.reward-preview-more", "%count%", rewards.size() - shown));
+                    lore.add(messages.get("gui.reward-preview-more", Arg.text("count", rewards.size() - shown)));
                 }
                 if (preview.ranged(shown)) {
                     lore.addAll(messages.lines("gui.reward-preview-ranges"));
@@ -203,7 +203,7 @@ public class ActivityGui implements Listener {
         lore.addAll(laterRewardLore(messages, next, milestones, drops, multiplier, multiplierPools, pools, poolNames,
             noteShown));
         if (due > 0) {
-            lore.add(messages.get("gui.reward-click", "%count%", due));
+            lore.add(messages.get("gui.reward-click", Arg.text("count", due)));
         }
         return lore;
     }
@@ -249,7 +249,7 @@ public class ActivityGui implements Listener {
         }
         lore.add(messages.get("gui.bar-lore-later"));
         for (int i = 0; i < names.size(); i++) {
-            lore.add(messages.get("gui.bar-lore-later-line", "%points%", points.get(i), "%reward%", names.get(i)));
+            lore.add(messages.get("gui.bar-lore-later-line", Arg.text("points", points.get(i)), Arg.trusted("reward", names.get(i))));
         }
         if (ranged && !noteShown) {
             lore.addAll(messages.lines("gui.reward-preview-ranges"));
@@ -268,9 +268,9 @@ public class ActivityGui implements Listener {
                                      Function<String, String> poolNames) {
         String pool = poolOf(drop);
         if (pool == null) {
-            return new Later(Utils.colorize(fixedDisplay(drop, multiplier)), false);
+            return new Later(fixedDisplay(drop, multiplier), false);
         }
-        RewardPreview.Preview preview = RewardPreview.preview(entries(pools, pool));
+        RewardPreview.Preview preview = RewardPreview.preview(entries(pools, pool), messages.get("gui.reward-other"));
         List<String> options = preview.lines();
         if (options.isEmpty()) {
             return null;
@@ -281,7 +281,7 @@ public class ActivityGui implements Listener {
             : onlyOption ? Utils.colorize(options.get(0))
             : messages.get("gui.bar-lore-later-random");
         int draws = draws(pool, multiplier, multiplierPools);
-        return new Later(draws == 1 ? name : messages.get("gui.bar-lore-later-many", "%count%", draws, "%reward%", name),
+        return new Later(draws == 1 ? name : messages.get("gui.bar-lore-later-many", Arg.text("count", draws), Arg.trusted("reward", name)),
             onlyOption && preview.ranged());
     }
 
@@ -300,7 +300,7 @@ public class ActivityGui implements Listener {
 
     private static String fixedDisplay(RewardEntry drop, int multiplier) {
         RewardEntry.Item item = drop.items().get(0);
-        return "#50d990x" + item.amount() * multiplier + " #b8906e" + drop.display();
+        return "#50d990x" + item.amount() * multiplier + " <val>" + drop.display();
     }
 
     private static Integer nextMilestone(PlayerData data, List<Integer> milestones) {
@@ -320,10 +320,10 @@ public class ActivityGui implements Listener {
         } else if (!player.hasPermission("activity.reroll")) {
             lore = messages.get("gui.reroll-lore-locked");
         } else if (manager.rerollPaidPoints(data) > config.rerollMaxPoints()) {
-            lore = messages.get("gui.reroll-lore-too-late", "%points%", config.rerollMaxPoints());
+            lore = messages.get("gui.reroll-lore-too-late", Arg.text("points", config.rerollMaxPoints()));
         } else {
             lore = messages.get("gui.reroll-lore-left",
-                "%left%", Math.max(0, perDay - data.rerolls()), "%max%", perDay);
+                Arg.text("left", Math.max(0, perDay - data.rerolls())), Arg.text("max", perDay));
         }
 
         return item(Material.NETHER_STAR, messages.get("gui.reroll-name"), List.of(lore));
@@ -334,13 +334,13 @@ public class ActivityGui implements Listener {
         String bar = Bar.render(dailyPoints, config.dailyMax(), config.barLength());
 
         return item(Material.EXPERIENCE_BOTTLE,
-            messages.get("gui.daily-bar-name", "%points%", dailyPoints, "%max%", config.dailyMax()),
+            messages.get("gui.daily-bar-name", Arg.text("points", dailyPoints), Arg.text("max", config.dailyMax())),
             List.of(Utils.colorize(bar), dailyBarLore(messages, dailyPoints, config.dailyMax())));
     }
 
     static String dailyBarLore(Messages messages, int dailyPoints, int dailyMax) {
         return messages.get(dailyPoints >= dailyMax ? "gui.daily-bar-lore-full" : "gui.daily-bar-lore",
-            "%max%", dailyMax, "%zone%", Utils.serverZone());
+            Arg.text("max", dailyMax), Arg.text("zone", Utils.serverZone()));
     }
 
     private ItemStack activityItem(ActivityConfiguration config, Messages messages, ActivityDef def, PlayerData data) {
@@ -370,11 +370,11 @@ public class ActivityGui implements Listener {
         if (finished && unpaid) {
             lore.add(messages.get("gui.activity-lore-done-unpaid"));
         } else if (progress != null) {
-            lore.add(messages.get("gui.activity-lore-progress", "%bar%", Utils.colorize(progress)));
+            lore.add(messages.get("gui.activity-lore-progress", Arg.trusted("bar", progress)));
         }
         lore.add(def.dailyCap() > 0
-            ? messages.get("gui.activity-lore-today-capped", "%today%", def.completions(count), "%cap%", def.dailyCap())
-            : messages.get("gui.activity-lore-today", "%today%", def.completions(count)));
+            ? messages.get("gui.activity-lore-today-capped", Arg.text("today", def.completions(count)), Arg.text("cap", def.dailyCap()))
+            : messages.get("gui.activity-lore-today", Arg.text("today", def.completions(count))));
         if (dayFull && !finished) {
             lore.add(messages.get("gui.activity-lore-day-full"));
         }
@@ -523,18 +523,17 @@ public class ActivityGui implements Listener {
         // Disabled rerolls still report DISABLED before the permission check.
         // The manager returns it before reading or changing player data.
         if (config.rerollsPerDay() > 0 && !player.hasPermission("activity.reroll")) {
-            player.sendMessage(messages.get("reroll-locked"));
+            messages.send(player, "reroll-locked");
             return;
         }
 
         switch (manager.reroll(player.getUniqueId())) {
-            case DISABLED -> player.sendMessage(messages.get("reroll-disabled"));
-            case FAILED -> player.sendMessage(messages.get("reroll-failed"));
-            case NONE_LEFT -> player.sendMessage(messages.get("reroll-none-left"));
-            case TOO_LATE -> player.sendMessage(
-                messages.get("reroll-too-late", "%points%", config.rerollMaxPoints()));
+            case DISABLED -> messages.send(player, "reroll-disabled");
+            case FAILED -> messages.send(player, "reroll-failed");
+            case NONE_LEFT -> messages.send(player, "reroll-none-left");
+            case TOO_LATE -> messages.send(player, "reroll-too-late", Arg.text("points", config.rerollMaxPoints()));
             case DONE -> {
-                player.sendMessage(messages.get("reroll-done"));
+                messages.send(player, "reroll-done");
                 repaintAll(event.getView().getTopInventory(), config,
                     manager.getStore().get(player.getUniqueId()), player);
             }

@@ -1,5 +1,7 @@
 package net.tfminecraft.activitytf.commands;
 
+import net.tfminecraft.activitytf.testsupport.Lines;
+import net.tfminecraft.tlibs.feedback.Arg;
 import org.bukkit.Material;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.command.CommandSender;
@@ -48,7 +50,7 @@ class ActivityAdminCommandTest {
                 case "hasPermission" -> permissions.contains(String.valueOf(args[0]));
                 case "getName" -> name;
                 case "sendMessage" -> {
-                    sent.add(String.valueOf(args[0]));
+                    sent.add(Lines.sent(args[0]));
                     yield null;
                 }
                 case "toString" -> "stub-sender";
@@ -95,8 +97,8 @@ class ActivityAdminCommandTest {
             @Override
             OfflinePlayer resolve(CommandSender sender, String name) {
                 if (name.equals(UNKNOWN)) {
-                    sender.sendMessage(manager.getConfiguration().messages()
-                        .get("admin.unknown-player", "%player%", name));
+                    manager.getConfiguration().messages()
+                        .send(sender, "admin.unknown-player", Arg.text("player", name));
                     return null;
                 }
                 return stubTarget(target, targetName);
@@ -180,7 +182,7 @@ class ActivityAdminCommandTest {
             sender.bukkit, null, "activity", new String[] {"add", "Steve", "vote", "50", "--force"}));
 
         assertEquals("Added 50 to vote for Steve, but only 10 points fit: "
-            + "Steve's weekly bar hit its maximum of 10.", sender.all());
+            + "their weekly bar hit its maximum of 10.", sender.all());
         assertEquals(10, manager.getStore().get(player).points());
         assertEquals(1, lines.size(), String.valueOf(lines));
         assertEquals("ACTIVITY-AUDIT sender=\"Justin\" action=add target=\"Steve\" uuid=" + player
@@ -311,7 +313,7 @@ class ActivityAdminCommandTest {
             sender.bukkit, null, "activity", new String[] {"addpoints", "Steve", "&k&c#ff0000five"});
 
         assertEquals(1, sender.sent.size(), String.valueOf(sender.sent));
-        assertEquals("§cPoints must be a whole number above 0: five", sender.sent.get(0));
+        assertEquals("Points must be a whole number above 0: five", sender.all());
     }
 
     @Test
@@ -338,8 +340,8 @@ class ActivityAdminCommandTest {
             new String[] {"add", "Steve", "vote", "12", "--force"});
         List<String> byPoints = milestoneCrossedBy(100, 0, admin(), new String[] {"addpoints", "Steve", "12"});
 
-        assertEquals(List.of("+12 Vote (12/100)", "REWARD READY! Open /activity to claim."), byAdd);
-        assertEquals(List.of("+12 Bonus (12/100)", "REWARD READY! Open /activity to claim."), byPoints);
+        assertEquals(List.of("+12 Vote (12/100)", "Reward Ready! Open /activity to claim."), byAdd);
+        assertEquals(List.of("+12 Bonus (12/100)", "Reward Ready! Open /activity to claim."), byPoints);
     }
 
     @Test
@@ -348,7 +350,7 @@ class ActivityAdminCommandTest {
         List<String> got = milestoneCrossedBy(20, 15, sender, new String[] {"addpoints", "Steve", "100"});
 
         assertEquals("Added 5 of 100 points to Steve (weekly max 20 reached).", sender.all());
-        assertEquals(List.of("+5 Bonus (20/20)", "REWARD READY! Open /activity to claim."), got);
+        assertEquals(List.of("+5 Bonus (20/20)", "Reward Ready! Open /activity to claim."), got);
     }
 
     @Test
@@ -390,7 +392,7 @@ class ActivityAdminCommandTest {
         InvocationHandler handler = (proxy, method, a) -> switch (method.getName()) {
             case "getUniqueId" -> uuid;
             case "sendMessage" -> {
-                got.add(String.valueOf(a[0]).replaceAll("\u00a7.", ""));
+                got.add(Lines.plain(Lines.sent(a[0])));
                 yield null;
             }
             default -> throw new UnsupportedOperationException("unexpected call to Player#" + method.getName());
@@ -618,7 +620,7 @@ class ActivityAdminCommandTest {
             command(manager, player, "Steve")
                 .onCommand(sender.bukkit, null, "activity", new String[] {"check", "Steve"});
 
-            assertFalse(sender.all().contains("No permission"), sender.all());
+            assertFalse(sender.all().contains("You don't have permission"), sender.all());
             assertTrue(sender.all().contains("Steve"), sender.all());
         }
     }
@@ -650,7 +652,7 @@ class ActivityAdminCommandTest {
             List<String> lines = audit(() -> command(manager, player, "Steve")
                 .onCommand(sender.bukkit, null, "activity", args));
 
-            assertTrue(sender.all().contains("No permission"), args[0] + ": " + sender.all());
+            assertTrue(sender.all().contains("You don't have permission"), args[0] + ": " + sender.all());
             assertEquals(List.of("ACTIVITY-AUDIT sender=\"Mod\" action=" + args[0] + " result=denied"),
                 lines, args[0] + ": the refusal was not audited");
             assertEquals(1, manager.getStore().peek(player).rerolls(), args[0]);
@@ -855,7 +857,7 @@ class ActivityAdminCommandTest {
         Sender nobody = new Sender("Player", Set.of());
         assertEquals(List.of(), audit(() -> command(manager, player, "Steve")
             .onCommand(nobody.bukkit, null, "activity", new String[] {"check", "Steve"})));
-        assertTrue(nobody.all().contains("No permission"), nobody.all());
+        assertTrue(nobody.all().contains("You don't have permission"), nobody.all());
     }
 
     @Test
@@ -871,7 +873,7 @@ class ActivityAdminCommandTest {
         Sender nobody = new Sender("Player", Set.of());
         List<String> lines = audit(() ->
             command.onCommand(nobody.bukkit, null, "activity", new String[] {"wat"}));
-        assertTrue(nobody.all().contains("No permission"), nobody.all());
+        assertTrue(nobody.all().contains("You don't have permission"), nobody.all());
         assertFalse(nobody.all().contains("Usage:"), nobody.all());
         assertEquals(List.of(), lines, "an unknown subcommand was audited");
     }
@@ -946,7 +948,7 @@ class ActivityAdminCommandTest {
             sender.bukkit, null, "activity", new String[] {"rewards"});
 
         assertEquals("Weekly rewards are locked for the week of 2026-10-05.\n"
-            + "config.yml has the same rewards - nothing is waiting for the reset.", sender.all());
+            + "config.yml has the same rewards. Nothing is waiting for the reset.", sender.all());
     }
 
     @Test
@@ -958,7 +960,7 @@ class ActivityAdminCommandTest {
         command(manager, UUID.randomUUID(), "Steve").onCommand(
             sender.bukkit, null, "activity", new String[] {"rewards"});
 
-        assertTrue(sender.all().endsWith("config.yml has different rewards: they apply at the weekly reset"
+        assertTrue(sender.all().endsWith("config.yml has different rewards. They apply at the weekly reset"
             + " (2026-10-12 00:00). Use /activity rewards apply to use them now."), sender.all());
     }
 
@@ -983,7 +985,7 @@ class ActivityAdminCommandTest {
         command(manager, UUID.randomUUID(), "Steve").onCommand(
             sender.bukkit, null, "activity", new String[] {"rewards", "apply"});
 
-        assertEquals("No permission.", sender.all());
+        assertEquals("You don't have permission to do that.", sender.all());
     }
 
     @Test
@@ -1004,11 +1006,11 @@ class ActivityAdminCommandTest {
             "check-rerolls", "check-keys", "check-stale", "check-no-tasks", "check-task-revealed",
             "check-task-hidden",
             "reroll-given", "reroll-none-used", "addpoints-done", "addpoints-clamped", "addpoints-invalid")) {
-            String value = messages.getString("admin." + key);
+            String value = Lines.raw(messages, "admin." + key);
             assertFalse(value == null || value.isBlank(), "admin." + key + " is missing");
         }
 
-        String usage = messages.getString("admin.usage", "");
+        String usage = Lines.raw(messages, "admin.usage");
         assertTrue(usage.contains("check"), usage);
         assertTrue(usage.contains("givereroll"), usage);
 
@@ -1017,7 +1019,7 @@ class ActivityAdminCommandTest {
             .getString("commands.activity.usage", "");
         assertTrue(pluginUsage.contains("check"), pluginUsage);
         assertTrue(pluginUsage.contains("givereroll"), pluginUsage);
-        String addpointsUsage = messages.getString("admin.usage-addpoints", "");
+        String addpointsUsage = Lines.raw(messages, "admin.usage-addpoints");
         assertTrue(addpointsUsage.contains("addpoints <player> <points>"), addpointsUsage);
         assertFalse(usage.contains("addpoints"), usage);
         assertTrue(pluginUsage.contains("addpoints <player> <points>"), pluginUsage);

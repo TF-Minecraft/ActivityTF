@@ -123,7 +123,6 @@ public class ActivityConfiguration {
             : null;
     }
 
-    private String guiTitle;
     private volatile Map<String, String> poolDisplayNames = Map.of();
 
     private volatile int barMax;
@@ -193,7 +192,6 @@ public class ActivityConfiguration {
             log().warning(itemsAdderProblem);
         }
 
-        guiTitle = config.getString("gui.title", "&8Weekly Activity");
         poolDisplayNames = loadPoolDisplayNames(config);
 
         barLength = barLength(config.getInt("bar.length", 40));
@@ -1468,10 +1466,6 @@ public class ActivityConfiguration {
 
     public Map<String, RewardEntry> dailyRewards() {
         return dailyRewards;
-    }
-
-    public String guiTitle() {
-        return guiTitle;
     }
 
     /** The short name gui.pool-names gives a reward pool for the weekly icon, or null. */
