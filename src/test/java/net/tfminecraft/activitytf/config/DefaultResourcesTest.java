@@ -1,5 +1,6 @@
 package net.tfminecraft.activitytf.config;
 
+import net.tfminecraft.activitytf.testsupport.Lines;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
@@ -31,7 +32,7 @@ class DefaultResourcesTest {
 
         assertTrue(gui != null && !gui.getKeys(false).isEmpty());
         for (String key : gui.getKeys(false)) {
-            String value = gui.getString(key);
+            String value = Lines.raw(gui, key);
             assertFalse(value == null || value.isBlank(), "gui." + key + " should not be blank");
         }
     }
@@ -40,20 +41,20 @@ class DefaultResourcesTest {
     void guiMessagesKeepTheirPlaceholders() {
         YamlConfiguration messages = load("messages.yml");
 
-        assertTrue(messages.getString("gui.bar-name").contains("%points%"));
-        assertTrue(messages.getString("gui.bar-name").contains("%max%"));
-        assertTrue(messages.getString("gui.reward-click").contains("%count%"));
-        assertTrue(messages.getString("gui.activity-lore-progress").contains("%bar%"));
-        assertTrue(messages.getString("gui.activity-lore-today").contains("%today%"));
-        assertTrue(messages.getString("gui.activity-lore-today-capped").contains("%today%"));
-        assertTrue(messages.getString("gui.activity-lore-today-capped").contains("%cap%"));
-        assertNull(messages.getString("gui.bar-lore-milestones"));
-        assertNull(messages.getString("gui.bar-lore-next"));
-        assertNull(messages.getString("gui.bar-lore-done"));
-        assertTrue(messages.getString("gui.bar-lore-reward").contains("%points%"));
-        assertTrue(messages.getString("gui.bar-lore-reward").contains("%reward%"));
-        assertTrue(messages.getString("gui.bar-lore-next-options").contains("%points%"));
-        assertTrue(messages.getString("gui.bar-lore-none").toLowerCase(java.util.Locale.ROOT)
+        assertTrue(Lines.raw(messages, "gui.bar-name").contains("{points}"));
+        assertTrue(Lines.raw(messages, "gui.bar-name").contains("{max}"));
+        assertTrue(Lines.raw(messages, "gui.reward-click").contains("{count}"));
+        assertTrue(Lines.raw(messages, "gui.activity-lore-progress").contains("{bar}"));
+        assertTrue(Lines.raw(messages, "gui.activity-lore-today").contains("{today}"));
+        assertTrue(Lines.raw(messages, "gui.activity-lore-today-capped").contains("{today}"));
+        assertTrue(Lines.raw(messages, "gui.activity-lore-today-capped").contains("{cap}"));
+        assertNull(Lines.raw(messages, "gui.bar-lore-milestones"));
+        assertNull(Lines.raw(messages, "gui.bar-lore-next"));
+        assertNull(Lines.raw(messages, "gui.bar-lore-done"));
+        assertTrue(Lines.raw(messages, "gui.bar-lore-reward").contains("{points}"));
+        assertTrue(Lines.raw(messages, "gui.bar-lore-reward").contains("{reward}"));
+        assertTrue(Lines.raw(messages, "gui.bar-lore-next-options").contains("{points}"));
+        assertTrue(Lines.raw(messages, "gui.bar-lore-none").toLowerCase(java.util.Locale.ROOT)
             .contains("no more rewards this week"));
     }
 
@@ -75,7 +76,7 @@ class DefaultResourcesTest {
         ConfigurationSection gui = messages.getConfigurationSection("gui");
         assertTrue(gui != null && !gui.getKeys(false).isEmpty());
         for (String key : gui.getKeys(false)) {
-            String value = gui.getString(key);
+            String value = Lines.raw(gui, key);
             if (value != null) {
                 assertEveryHexMarkerIsValid(value, "gui." + key);
             }
@@ -210,7 +211,7 @@ class DefaultResourcesTest {
 
         YamlConfiguration messages = load("messages.yml");
         for (String key : keys) {
-            String value = messages.getString(key);
+            String value = Lines.raw(messages, key);
             assertFalse(value == null || value.isBlank(), key + " is read by ActivityGui but missing/blank in messages.yml");
         }
     }
@@ -237,7 +238,7 @@ class DefaultResourcesTest {
     void shippedMessagesHasTheDailyBarName() {
         YamlConfiguration messages = load("messages.yml");
 
-        String value = messages.getString("gui.daily-bar-name");
+        String value = Lines.raw(messages, "gui.daily-bar-name");
         assertFalse(value == null || value.isBlank(), "gui.daily-bar-name should not be blank");
     }
 
@@ -261,13 +262,13 @@ class DefaultResourcesTest {
 
         for (String key : List.of("reroll-done", "reroll-none-left", "reroll-disabled", "reroll-failed",
                 "reroll-locked", "reroll-too-late")) {
-            String value = messages.getString(key);
+            String value = Lines.raw(messages, key);
             assertFalse(value == null || value.isBlank(), key + " should not be blank");
         }
         for (String key : List.of("gui.reroll-name", "gui.reroll-lore-left",
                 "gui.reroll-lore-locked", "gui.reroll-lore-disabled",
                 "gui.reroll-lore-too-late")) {
-            String value = messages.getString(key);
+            String value = Lines.raw(messages, key);
             assertFalse(value == null || value.isBlank(), key + " should not be blank");
         }
     }
@@ -276,9 +277,9 @@ class DefaultResourcesTest {
     void theRerollLoreLeftKeepsItsPlaceholders() {
         YamlConfiguration messages = load("messages.yml");
 
-        String value = messages.getString("gui.reroll-lore-left");
-        assertTrue(value.contains("%left%"));
-        assertTrue(value.contains("%max%"));
+        String value = Lines.raw(messages, "gui.reroll-lore-left");
+        assertTrue(value.contains("{left}"));
+        assertTrue(value.contains("{max}"));
     }
 
     @Test

@@ -1,5 +1,6 @@
 package net.tfminecraft.activitytf.commands;
 
+import net.tfminecraft.activitytf.testsupport.Lines;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -38,12 +39,12 @@ class ReferralCommandTest {
         List<String> lines = new ArrayList<>();
         if (sender instanceof PlayerMock player) {
             for (String line = player.nextMessage(); line != null; line = player.nextMessage()) {
-                lines.add(line);
+                lines.addAll(List.of(Lines.plain(line).split("\n")));
             }
         } else {
             ConsoleCommandSenderMock console = (ConsoleCommandSenderMock) sender;
             for (String line = console.nextMessage(); line != null; line = console.nextMessage()) {
-                lines.add(line);
+                lines.addAll(List.of(Lines.plain(line).split("\n")));
             }
         }
         return lines;
@@ -83,13 +84,15 @@ class ReferralCommandTest {
         TestPlayer player = fixture.join("Newbie", "10.0.0.2");
         var console = fixture.server.getConsoleSender();
         run(console, "referral");
-        assertTrue(said(console).stream().anyMatch(line -> line.contains("Players only")));
+        assertTrue(said(console).stream().anyMatch(line -> line.contains("Only players")));
         player.permissions.setPermission("activity.referral", false);
         said(player);
         run(player, "referral");
-        assertTrue(said(player).stream().anyMatch(line -> line.contains("No permission")));
-        run(player, "referral info Newbie");
-        assertTrue(said(player).stream().anyMatch(line -> line.contains("No permission")));
+        assertTrue(said(player).stream().anyMatch(line -> line.contains("You don't have permission")));
+        // Someone else, because the same refusal is not repeated to one player within half a second
+        TestPlayer other = fixture.join("Other", "10.0.0.3");
+        run(other, "referral info Newbie");
+        assertTrue(said(other).stream().anyMatch(line -> line.contains("You don't have permission")));
         run(player, "referral help");
         assertTrue(said(player).stream().anyMatch(line -> line.contains("Usage")), "players get their own usage");
     }
@@ -329,7 +332,7 @@ class ReferralCommandTest {
         assertTrue(saidLine(console, "no longer counts"));
         assertTrue(data(player).rareExcluded());
         run(console, "referral rare exclude Newbie");
-        assertTrue(saidLine(console, "nothing changed"));
+        assertTrue(saidLine(console, "Nothing changed"));
         run(console, "referral info Newbie");
         assertTrue(saidLine(console, "flags: rare-excluded"));
         run(console, "referral rare include Newbie");
@@ -351,7 +354,7 @@ class ReferralCommandTest {
         run(console, "referral hold Newbie");
         assertTrue(saidLine(console, "Newbie is on hold"));
         run(console, "referral hold Newbie");
-        assertTrue(saidLine(console, "nothing changed"));
+        assertTrue(saidLine(console, "Nothing changed"));
         run(console, "referral info Inviter");
         assertTrue(saidLine(console, "rare track: 0 (-)"));
         run(console, "referral info Newbie");
@@ -360,7 +363,7 @@ class ReferralCommandTest {
         run(console, "referral release Newbie");
         assertTrue(saidLine(console, "Newbie is released"));
         run(console, "referral release Newbie");
-        assertTrue(saidLine(console, "nothing changed"));
+        assertTrue(saidLine(console, "Nothing changed"));
         run(console, "referral info Inviter");
         assertTrue(saidLine(console, "rare track: 1 (Newbie)"));
         run(console, "referral hold");

@@ -21,6 +21,7 @@ import net.tfminecraft.activitytf.models.RewardEntry;
 import net.tfminecraft.activitytf.store.PlayerStore;
 import net.tfminecraft.activitytf.utils.ItemPath;
 import net.tfminecraft.activitytf.utils.Utils;
+import net.tfminecraft.tlibs.feedback.Arg;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -195,7 +196,7 @@ public class ActivityManager {
                 config.milestones())
             : data.recordForced(amount, def, config.barMax(), config.milestones());
         boolean filledToday = gated && dailyBefore < config.dailyMax() && data.dailyPoints() >= config.dailyMax();
-        return credited(uuid, data, result, Utils.colorize(def.display()), filledToday);
+        return credited(uuid, data, result, def.display(), filledToday);
     }
 
     public RecordResult recordPoints(UUID uuid, int points) {
@@ -204,7 +205,7 @@ public class ActivityManager {
         }
         PlayerData data = store.get(uuid);
         return credited(uuid, data, data.creditForced(points, config.barMax(), config.milestones()),
-            config.messages().get("points-granted-source"), false);
+            config.messages().part("points-granted-source"), false);
     }
 
     private RecordResult credited(UUID uuid, PlayerData data, RecordResult result, String source,
@@ -221,22 +222,22 @@ public class ActivityManager {
         }
 
         Messages messages = config.messages();
-        player.sendMessage(messages.get("points-earned",
-            "%activity%", source,
-            "%points%", result.pointsAwarded(),
-            "%total%", data.points(),
-            "%max%", config.barMax()));
+        messages.send(player, "points-earned",
+            Arg.trusted("activity", source),
+            Arg.text("points", result.pointsAwarded()),
+            Arg.text("total", data.points()),
+            Arg.text("max", config.barMax()));
         if (data.dailyPoints() == result.pointsAwarded()) {
-            player.sendMessage(messages.get("first-points-today", "%max%", config.dailyMax()));
+            messages.send(player, "first-points-today", Arg.text("max", config.dailyMax()));
         }
         if (filledToday) {
-            player.sendMessage(messages.get("daily-max-reached", "%max%", config.dailyMax(),
-                "%zone%", Utils.serverZone()));
+            messages.send(player, "daily-max-reached", Arg.text("max", config.dailyMax()),
+                Arg.text("zone", Utils.serverZone()));
         }
         playSound(player, config.goalCompleteSound());
 
         if (result.milestonesReached() > 0) {
-            player.sendMessage(messages.get("reward-ready"));
+            messages.send(player, "reward-ready");
             playSound(player, config.barCompleteSound());
         }
         return result;
@@ -415,7 +416,7 @@ public class ActivityManager {
         Messages messages = config.messages();
 
         if (storeNeverLoaded("Refusing every reward claim")) {
-            player.sendMessage(messages.get("reward-failed"));
+            messages.send(player, "reward-failed");
             return 0;
         }
 
@@ -436,7 +437,7 @@ public class ActivityManager {
                 plugin.getLogger().warning("Handed nothing to " + player.getUniqueId()
                     + ": " + poolPaths(empty) + " has no usable entry, so the milestone stays claimable.");
             }
-            player.sendMessage(messages.get("reward-unconfigured"));
+            messages.send(player, "reward-unconfigured");
             return 0;
         }
 
@@ -449,7 +450,7 @@ public class ActivityManager {
             plugin.getLogger().warning("No reward command could be run for '"
                 + Utils.safeForLog(player.getName()) + "': the name cannot be safely pasted into a console"
                 + " command. Use %uuid%-based reward commands to support Bedrock/unsafe names.");
-            player.sendMessage(messages.get("reward-failed"));
+            messages.send(player, "reward-failed");
             return 0;
         }
 
@@ -464,7 +465,7 @@ public class ActivityManager {
             plugin.getLogger().severe("Handed nothing to " + player.getUniqueId() + ": claimed-points could"
                 + " not be saved before the rewards ran (would have gone " + claimedBefore + " -> "
                 + claimedAfter + "), so nothing was dispatched.");
-            player.sendMessage(messages.get("reward-failed"));
+            messages.send(player, "reward-failed");
             return 0;
         }
 
@@ -474,7 +475,7 @@ public class ActivityManager {
                 if (!dispatchRewards(player, drawn, "milestone " + milestone, itemMultiplier)) {
                     return false;
                 }
-                player.sendMessage(messages.get("reward-claimed", "%reward%", Utils.colorize(drawn.display())));
+                messages.send(player, "reward-claimed", Arg.trusted("reward", drawn.display()));
                 return true;
             },
             Utils.safeForLog(player.getName()) + "/" + player.getUniqueId(), plugin.getLogger());
@@ -495,12 +496,12 @@ public class ActivityManager {
                     + " paid " + paid + " of the milestones " + due + ", claimed-points is " + rolledBack
                     + " in memory but " + claimedAfter + " on disk. Repair " + PlayerStore.FILE + " by hand.");
             }
-            player.sendMessage(messages.get("reward-failed"));
+            messages.send(player, "reward-failed");
             return paid;
         }
 
         if (spinFailed) {
-            player.sendMessage(messages.get("reward-failed"));
+            messages.send(player, "reward-failed");
             return paid;
         }
 
@@ -613,7 +614,7 @@ public class ActivityManager {
                         + ": " + poolPaths(Set.of(fromPool)) + " has no usable entry, so the daily reward"
                         + " stays unclaimed.");
                 }
-                player.sendMessage(messages.get("reward-unconfigured"));
+                messages.send(player, "reward-unconfigured");
                 return false;
             }
             reward = draw(runnableEntries(pool, player.getName()));
@@ -621,7 +622,7 @@ public class ActivityManager {
                 plugin.getLogger().warning("No daily reward command could be run for '"
                     + Utils.safeForLog(player.getName()) + "': the name cannot be safely pasted into a console"
                     + " command. Use %uuid%-based reward commands to support Bedrock/unsafe names.");
-                player.sendMessage(messages.get("reward-failed"));
+                messages.send(player, "reward-failed");
                 return false;
             }
         }
@@ -641,12 +642,12 @@ public class ActivityManager {
                         + " over; it is retried on the next /activity open.");
                 }
             }
-            player.sendMessage(messages.get("reward-failed"));
+            messages.send(player, "reward-failed");
             return false;
         }
 
         if (storeNeverLoaded("Refusing every daily reward")) {
-            player.sendMessage(messages.get("reward-failed"));
+            messages.send(player, "reward-failed");
             return false;
         }
 
@@ -657,7 +658,7 @@ public class ActivityManager {
             store.markDirty();
             plugin.getLogger().severe("Handed nothing to " + player.getUniqueId() + ": the daily reward could"
                 + " not be saved as claimed before it was paid, so nothing was handed over.");
-            player.sendMessage(messages.get("reward-failed"));
+            messages.send(player, "reward-failed");
             return false;
         }
 
@@ -669,11 +670,11 @@ public class ActivityManager {
             store.saveSoon();
             plugin.getLogger().warning("Daily reward for " + player.getUniqueId() + " handed nothing over:"
                 + " it is unclaimed again in memory, and on disk once the queued save lands.");
-            player.sendMessage(messages.get("reward-failed"));
+            messages.send(player, "reward-failed");
             return false;
         }
 
-        player.sendMessage(messages.get("daily-reward-claimed", "%reward%", Utils.colorize(paid.display())));
+        messages.send(player, "daily-reward-claimed", Arg.trusted("reward", paid.display()));
         playSound(player, config.barCompleteSound());
         return true;
     }
@@ -985,7 +986,7 @@ public class ActivityManager {
     public void onJoin(Player player) {
         PlayerData data = tasks(player.getUniqueId());
         if (data.claimable(config.milestones()) > 0) {
-            player.sendMessage(config.messages().get("reward-ready"));
+            config.messages().send(player, "reward-ready");
         }
     }
 

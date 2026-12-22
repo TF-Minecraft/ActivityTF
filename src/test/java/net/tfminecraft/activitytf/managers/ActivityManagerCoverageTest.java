@@ -1,5 +1,6 @@
 package net.tfminecraft.activitytf.managers;
 
+import net.tfminecraft.activitytf.testsupport.Lines;
 import net.tfminecraft.activitytf.hooks.TLibsItems;
 import net.tfminecraft.activitytf.models.PlayerData;
 import org.bukkit.Bukkit;
@@ -138,7 +139,7 @@ class ActivityManagerCoverageTest {
         });
     }
     private void assertFailureMessage() {
-        assertEquals(manager.getConfiguration().messages().get("reward-failed"), player.nextMessage());
+        assertEquals(Lines.plain(manager.getConfiguration().messages().get("reward-failed")), Lines.plain(player.nextMessage()));
     }
     private void makePlayersPathUnwritable() throws Exception {
         Files.deleteIfExists(playersFile());
@@ -172,7 +173,7 @@ class ActivityManagerCoverageTest {
         assertEquals(0, data().claimedPoints());
         assertEquals(1, warnings("Handed nothing"));
         assertTrue(logs.stream().anyMatch(line -> line.contains("rewards.pool") && line.contains("rewards.pools.pool_missing")));
-        assertEquals(manager.getConfiguration().messages().get("reward-unconfigured"), player.nextMessage());
+        assertEquals(Lines.plain(manager.getConfiguration().messages().get("reward-unconfigured")), Lines.plain(player.nextMessage()));
         assertTrue(player.getInventory().isEmpty());
     }
 
@@ -465,10 +466,10 @@ class ActivityManagerCoverageTest {
         assertNull(player.nextMessage());
         manager.recordPoints(player.getUniqueId(), 10);
         assertNotNull(player.nextMessage());
-        assertEquals(manager.getConfiguration().messages().get("reward-ready"), player.nextMessage());
+        assertEquals(Lines.plain(manager.getConfiguration().messages().get("reward-ready")), Lines.plain(player.nextMessage()));
         assertEquals(2, player.getHeardSounds().size());
         manager.onJoin(player);
-        assertEquals(manager.getConfiguration().messages().get("reward-ready"), player.nextMessage());
+        assertEquals(Lines.plain(manager.getConfiguration().messages().get("reward-ready")), Lines.plain(player.nextMessage()));
         assertEquals(1, manager.claim(player));
         assertNotNull(player.nextMessage());
         manager.onJoin(player);

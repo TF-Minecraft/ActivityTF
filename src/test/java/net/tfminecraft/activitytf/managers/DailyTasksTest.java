@@ -1,5 +1,6 @@
 package net.tfminecraft.activitytf.managers;
 
+import net.tfminecraft.tlibs.feedback.Arg;
 import net.tfminecraft.activitytf.config.ActivityConfiguration;
 import net.tfminecraft.activitytf.models.ActivityDef;
 import net.tfminecraft.activitytf.models.PlayerData;
@@ -134,7 +135,7 @@ class DailyTasksTest {
         assertEquals(2, data.points());
         assertTrue(data.pending().isEmpty());
         String hint = manager.getConfiguration().messages().get("first-points-today",
-            "%max%", manager.getConfiguration().dailyMax());
+            Arg.text("max", manager.getConfiguration().dailyMax()));
         assertEquals(1, chat.stream().filter(hint::equals).count());
 
         manager.recordAction(uuid, "cook", 1);
@@ -151,13 +152,13 @@ class DailyTasksTest {
         Player player = join(new HashSet<>(), chat);
         UUID uuid = player.getUniqueId();
         manager.tasks(uuid);
-        String full = manager.getConfiguration().messages().get("daily-max-reached", "%max%", 3,
-            "%zone%", net.tfminecraft.activitytf.utils.Utils.serverZone());
+        String full = manager.getConfiguration().messages().get("daily-max-reached", Arg.text("max", 3),
+            Arg.text("zone", net.tfminecraft.activitytf.utils.Utils.serverZone()));
         assertTrue(full.contains("3"), full);
 
         manager.recordAction(uuid, "cook", 2);
         assertEquals(0, chat.stream().filter(full::equals).count(), "said full before the maximum");
-        assertTrue(manager.getConfiguration().messages().get("first-points-today", "%max%", 3).contains("3"));
+        assertTrue(manager.getConfiguration().messages().get("first-points-today", Arg.text("max", 3)).contains("3"));
 
         manager.recordAction(uuid, "chat", 2);
         PlayerData data = manager.getStore().get(uuid);

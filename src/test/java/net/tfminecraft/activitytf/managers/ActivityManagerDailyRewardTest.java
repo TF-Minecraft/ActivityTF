@@ -1,5 +1,6 @@
 package net.tfminecraft.activitytf.managers;
 
+import net.tfminecraft.activitytf.testsupport.Lines;
 import org.bukkit.Material;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
@@ -77,7 +78,7 @@ class ActivityManagerDailyRewardTest {
             case "getName" -> "Steve";
             case "hasPermission" -> has.test(String.valueOf(args[0]));
             case "isPermissionSet" -> set.test(String.valueOf(args[0]));
-            case "sendMessage" -> chat.add(String.valueOf(args[0]));
+            case "sendMessage" -> chat.add(Lines.sent(args[0]));
             case "toString" -> "stub-player";
             case "hashCode" -> 1;
             case "equals" -> proxy == args[0];

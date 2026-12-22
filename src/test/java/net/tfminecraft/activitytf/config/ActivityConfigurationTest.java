@@ -436,7 +436,6 @@ class ActivityConfigurationTest {
 
             assertEquals(DayOfWeek.WEDNESDAY, config.resetDay());
             assertEquals(17, config.resetHour());
-            assertEquals("&6Activity board", config.guiTitle());
             assertEquals("&7Act materials", config.poolDisplayName("pool_act1"));
             assertNull(config.poolDisplayName("pool_blank"));
             assertNull(config.poolDisplayName("pool_list"));
@@ -451,7 +450,7 @@ class ActivityConfigurationTest {
             assertEquals(7, config.rerollMaxPoints());
             assertEquals("entity.player.levelup", config.goalCompleteSound());
             assertEquals("block.note_block.bit", config.barCompleteSound());
-            assertEquals("original", config.messages().get("test"));
+            assertEquals("original", config.messages().message("test").plain());
             assertEquals(Material.CLOCK, config.activity("playtime").icon());
             assertEquals("Stay awhile", config.activity("playtime").display());
             assertEquals(5, config.activity("playtime").every());
@@ -695,7 +694,7 @@ class ActivityConfigurationTest {
             assertNull(config.craftActivity(item(Material.DIAMOND_BLOCK)));
             assertNull(config.professionActivity("mining"));
             assertTrue(config.stationActivity("forge", null).isEmpty());
-            assertEquals("reloaded", config.messages().get("test"));
+            assertEquals("reloaded", config.messages().message("test").plain());
             assertEquals("Original reward", config.rewardPool().getFirst().display());
             assertEquals(week, config.rewardWeek());
             assertTrue(config.rewardsPending());

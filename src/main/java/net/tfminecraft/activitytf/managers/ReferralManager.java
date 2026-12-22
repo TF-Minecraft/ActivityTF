@@ -15,6 +15,7 @@ import net.tfminecraft.activitytf.models.ReferralData;
 import net.tfminecraft.activitytf.models.RewardEntry;
 import net.tfminecraft.activitytf.store.ReferralStore;
 import net.tfminecraft.activitytf.utils.Utils;
+import net.tfminecraft.tlibs.feedback.Arg;
 
 import java.net.InetSocketAddress;
 import java.time.Duration;
@@ -297,7 +298,7 @@ public class ReferralManager {
         anchors.put(player.getUniqueId(), player.getLocation());
         lastActive.remove(player.getUniqueId());
         if (config.enabled() && hasClaimable(player.getUniqueId())) {
-            player.sendMessage(messages().get("referral.reward-ready"));
+            messages().send(player, "referral.reward-ready");
         }
     }
 
@@ -1002,7 +1003,7 @@ public class ReferralManager {
             return Claim.FAILED;
         }
         String shown = entry.display() == null || entry.display().isBlank() ? reward.display() : entry.display();
-        player.sendMessage(messages().get("referral.claimed", "%reward%", Utils.colorize(shown)));
+        messages().send(player, "referral.claimed", Arg.trusted("reward", shown));
         audit(player, "action=claim at=" + Utils.quotedForLog(at) + " reward=" + Utils.quotedForLog(plainText(shown))
             + " result=done");
         return Claim.CLAIMED;

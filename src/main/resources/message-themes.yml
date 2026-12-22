@@ -1,0 +1,6 @@
+# The look of the activity bars, used by the texts in messages.yml that say theme: activity.
+themes:
+  activity:
+    colour: "#E6CA40"
+    tags:
+      points: { colour: "#50D990" }

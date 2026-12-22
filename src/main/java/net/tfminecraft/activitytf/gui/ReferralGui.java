@@ -2,7 +2,6 @@ package net.tfminecraft.activitytf.gui;
 
 import com.google.common.collect.ImmutableMultimap;
 import net.kyori.adventure.text.event.ClickEvent;
-import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.OfflinePlayer;
@@ -36,6 +35,8 @@ import net.tfminecraft.activitytf.models.ReferralData;
 import net.tfminecraft.activitytf.models.RewardEntry;
 import net.tfminecraft.activitytf.utils.Bar;
 import net.tfminecraft.activitytf.utils.Utils;
+import net.tfminecraft.tlibs.feedback.Arg;
+import net.tfminecraft.tlibs.feedback.Message;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -164,7 +165,7 @@ public class ReferralGui implements Listener {
         Act act = referrals.act();
 
         Marker marker = new Marker(View.MAIN, page, null);
-        Inventory inventory = Bukkit.createInventory(marker, SIZE, messages.get("referral.gui.title"));
+        Inventory inventory = Bukkit.createInventory(marker, SIZE, messages.title("referral.gui.title"));
         marker.inventory = inventory;
 
         inventory.setItem(INVITER_SLOT, inviterItem(player, data));
@@ -202,7 +203,7 @@ public class ReferralGui implements Listener {
         List<UUID> invited = referrals.invitees(player.getUniqueId());
         List<UUID> completed = referrals.completedInvitees(player.getUniqueId());
         inventory.setItem(INVITED_HEADER_SLOT, item(Material.NAME_TAG,
-            messages.get("referral.gui.invited-header", "%count%", invited.size()),
+            messages.get("referral.gui.invited-header", Arg.text("count", invited.size())),
             List.of(messages.get("referral.gui.invited-header-lore"))));
         int pages = Math.max(1, (invited.size() + INVITEES_PER_PAGE - 1) / INVITEES_PER_PAGE);
         int shownPage = Math.max(0, Math.min(page, pages - 1));
@@ -226,7 +227,7 @@ public class ReferralGui implements Listener {
         if (data.invitedBy() != null) {
             ReferralData inviter = referrals().getStore().peek(data.invitedBy());
             String name = inviter == null ? "?" : inviter.name();
-            return head(data.invitedBy(), messages.get("referral.gui.invited-by", "%name%", name),
+            return head(data.invitedBy(), messages.get("referral.gui.invited-by", Arg.text("name", name)),
                 List.of(messages.get("referral.gui.invited-by-lore")));
         }
         Link refused = referrals().linkable(player.getUniqueId());
@@ -250,17 +251,17 @@ public class ReferralGui implements Listener {
         List<String> lore = new ArrayList<>();
         lore.add(Utils.colorize(Bar.render(data.minutes(), goal, PROGRESS_BAR_LENGTH, marks)));
         lore.add(messages.get(data.invitedBy() == null ? "referral.gui.progress-unlinked" : "referral.gui.progress-lore"));
-        return item(Material.CLOCK, messages.get("referral.gui.progress", "%played%", duration(data.minutes()),
-            "%goal%", duration(goal)), lore);
+        return item(Material.CLOCK, messages.get("referral.gui.progress", Arg.text("played", duration(data.minutes())),
+            Arg.text("goal", duration(goal))), lore);
     }
 
     private ItemStack rulesItem() {
         Messages messages = messages();
         ReferralConfiguration config = referrals().getConfiguration();
-        List<String> lore = new ArrayList<>(messages.lines("referral.gui.rules-lore", "%open-days%", config.openDays(),
-            "%new-days%", config.newAccountDays(), "%afk%", config.afkMinutes()));
+        List<String> lore = new ArrayList<>(messages.lines("referral.gui.rules-lore", Arg.text("open-days", config.openDays()),
+            Arg.text("new-days", config.newAccountDays()), Arg.text("afk", config.afkMinutes())));
         if (!config.rareTrack().isEmpty() && config.completionMinutes() > 0) {
-            lore.addAll(messages.lines("referral.gui.rules-lore-rare", "%hours%", duration(config.completionMinutes())));
+            lore.addAll(messages.lines("referral.gui.rules-lore-rare", Arg.text("hours", duration(config.completionMinutes()))));
         }
         return item(Material.BOOK, messages.get("referral.gui.rules"), lore);
     }
@@ -276,7 +277,7 @@ public class ReferralGui implements Listener {
         }
         int completed = referrals().completedInvitees(uuid).size();
         String goal = duration(referrals().getConfiguration().completionMinutes());
-        List<String> lore = new ArrayList<>(messages.lines("referral.gui.rare-track-lore", "%hours%", goal));
+        List<String> lore = new ArrayList<>(messages.lines("referral.gui.rare-track-lore", Arg.text("hours", goal)));
         lore.add(" ");
         RareStep next = null;
         boolean claimable = false;
@@ -288,11 +289,11 @@ public class ReferralGui implements Listener {
             }
         }
         lore.add(next == null ? messages.get("referral.gui.rare-all-claimed")
-            : messages.get("referral.gui.rare-next", "%players%", players(next.players()),
-                "%reward%", Utils.colorize(next.reward().display())));
+            : messages.get("referral.gui.rare-next", Arg.trusted("players", players(next.players())),
+                Arg.trusted("reward", next.reward().display())));
         lore.add(messages.get("referral.gui.rare-open"));
-        ItemStack star = item(Material.NETHER_STAR, messages.get("referral.gui.rare-track", "%count%", players(completed),
-            "%hours%", goal), lore);
+        ItemStack star = item(Material.NETHER_STAR, messages.get("referral.gui.rare-track", Arg.trusted("count", players(completed)),
+            Arg.text("hours", goal)), lore);
         // A nether star glints by default, so its glint is set either way.
         glint(star, claimable && !data.held());
         return star;
@@ -309,13 +310,13 @@ public class ReferralGui implements Listener {
         List<UUID> completed = referrals.completedInvitees(player.getUniqueId());
 
         Marker marker = new Marker(View.RARE, 0, null);
-        Inventory inventory = Bukkit.createInventory(marker, SIZE, messages.get("referral.gui.rare-title"));
+        Inventory inventory = Bukkit.createInventory(marker, SIZE, messages.title("referral.gui.rare-title"));
         marker.inventory = inventory;
 
-        List<String> header = new ArrayList<>(messages.lines("referral.gui.rare-track-lore", "%hours%", goal));
+        List<String> header = new ArrayList<>(messages.lines("referral.gui.rare-track-lore", Arg.text("hours", goal)));
         header.add(" ");
         if (completed.isEmpty()) {
-            header.add(messages.get("referral.gui.rare-nobody", "%hours%", goal));
+            header.add(messages.get("referral.gui.rare-nobody", Arg.text("hours", goal)));
         } else {
             List<String> names = new ArrayList<>();
             for (UUID id : completed.subList(0, Math.min(RARE_NAMES_SHOWN, completed.size()))) {
@@ -324,10 +325,10 @@ public class ReferralGui implements Listener {
             if (completed.size() > RARE_NAMES_SHOWN) {
                 names.add("+" + (completed.size() - RARE_NAMES_SHOWN));
             }
-            header.add(messages.get("referral.gui.rare-reached", "%hours%", goal, "%names%", String.join(", ", names)));
+            header.add(messages.get("referral.gui.rare-reached", Arg.text("hours", goal), Arg.text("names", String.join(", ", names))));
         }
         ItemStack star = item(Material.NETHER_STAR, messages.get("referral.gui.rare-track",
-            "%count%", players(completed.size()), "%hours%", goal), header);
+            Arg.trusted("count", players(completed.size())), Arg.text("hours", goal)), header);
         glint(star, false);
         inventory.setItem(RARE_HEADER_SLOT, star);
 
@@ -358,21 +359,21 @@ public class ReferralGui implements Listener {
         lore.add(held ? messages.get("referral.gui.status-held") : switch (state) {
             case CLAIMED -> messages.get("referral.gui.status-claimed");
             case CLAIMABLE -> messages.get("referral.gui.status-claim");
-            default -> messages.get("referral.gui.rare-status-locked", "%left%", players(step.players() - completed),
-                "%hours%", goal);
+            default -> messages.get("referral.gui.rare-status-locked", Arg.trusted("left", players(step.players() - completed)),
+                Arg.text("hours", goal));
         });
         String key = switch (state) {
             case CLAIMED -> "referral.gui.rare-step-claimed";
             case CLAIMABLE -> "referral.gui.rare-step-claimable";
             default -> "referral.gui.rare-step-locked";
         };
-        String name = messages.get(key, "%players%", players(step.players()),
-            "%reward%", Utils.colorize(step.reward().display()));
+        String name = messages.get(key, Arg.trusted("players", players(step.players())),
+            Arg.trusted("reward", step.reward().display()));
         return rewardItem(step.reward(), name, lore, state == State.CLAIMABLE);
     }
 
     private String players(int count) {
-        return messages().get(count == 1 ? "referral.gui.player-one" : "referral.gui.player-many", "%count%", count);
+        return messages().part(count == 1 ? "referral.gui.player-one" : "referral.gui.player-many", Arg.text("count", count));
     }
 
     private ItemStack ownMilestoneItem(ReferralData data, Milestone milestone) {
@@ -380,7 +381,7 @@ public class ReferralGui implements Listener {
         Reward reward = milestone.newPlayer();
         if (reward == null) {
             return item(Material.LIGHT_GRAY_STAINED_GLASS_PANE,
-                messages.get("referral.gui.milestone-none", "%hours%", milestone.hours()), List.of());
+                messages.get("referral.gui.milestone-none", Arg.text("hours", milestone.hours())), List.of());
         }
         State state = referrals().ownState(data, milestone);
         boolean held = data.held() && state == State.CLAIMABLE;
@@ -393,8 +394,7 @@ public class ReferralGui implements Listener {
             case CLAIMED -> messages.get("referral.gui.status-claimed");
             case CLAIMABLE -> messages.get("referral.gui.status-claim");
             default -> data.invitedBy() == null ? messages.get("referral.gui.status-unlinked")
-                : messages.get("referral.gui.status-locked", "%left%",
-                    duration(milestone.minutes() - data.minutes()));
+                : messages.get("referral.gui.status-locked", Arg.text("left", duration(milestone.minutes() - data.minutes())));
         });
         return rewardItem(reward, stateName(state, milestone, reward), lore, state == State.CLAIMABLE);
     }
@@ -405,7 +405,7 @@ public class ReferralGui implements Listener {
         ReferralData inviter = invitee.invitedBy() == null ? null : referrals().getStore().peek(invitee.invitedBy());
         boolean held = invitee.held() || inviter != null && inviter.held();
         List<String> lore = new ArrayList<>();
-        lore.add(messages.get("referral.gui.invitee-played", "%played%", duration(invitee.minutes())));
+        lore.add(messages.get("referral.gui.invitee-played", Arg.text("played", duration(invitee.minutes()))));
         Integer next = null;
         if (act != null) {
             for (Milestone milestone : act.milestones()) {
@@ -419,8 +419,8 @@ public class ReferralGui implements Listener {
                 }
                 String line = held && state == State.CLAIMABLE ? "held" : state.name().toLowerCase(Locale.ROOT);
                 lore.add(messages.get("referral.gui.invitee-line-" + line,
-                    "%hours%", milestone.hours(), "%reward%", Utils.colorize(reward.display()),
-                    "%left%", duration(milestone.minutes() - invitee.minutes())));
+                    Arg.text("hours", milestone.hours()), Arg.trusted("reward", reward.display()),
+                    Arg.text("left", duration(milestone.minutes() - invitee.minutes()))));
             }
             if (!act.rareTrack().isEmpty()) {
                 int goal = referrals().getConfiguration().completionMinutes();
@@ -428,7 +428,7 @@ public class ReferralGui implements Listener {
                     : invitee.held() || invitee.rareExcluded() ? "referral.gui.invitee-rare-barred"
                     : invitee.minutes() >= goal ? "referral.gui.invitee-rare-not-counted"
                     : "referral.gui.invitee-rare-pending";
-                lore.add(messages.get(key, "%hours%", duration(goal)));
+                lore.add(messages.get(key, Arg.text("hours", duration(goal))));
             }
         }
         lore.add(" ");
@@ -439,9 +439,9 @@ public class ReferralGui implements Listener {
             lore.add(messages.get(next == null ? "referral.gui.invitee-nothing" : "referral.gui.invitee-click"));
         }
         String name = next == null
-            ? messages.get("referral.gui.invitee", "%name%", invitee.name(), "%played%", duration(invitee.minutes()))
-            : messages.get("referral.gui.invitee-claimable", "%name%", invitee.name(),
-                "%played%", duration(invitee.minutes()), "%hours%", next);
+            ? messages.get("referral.gui.invitee", Arg.text("name", invitee.name()), Arg.text("played", duration(invitee.minutes())))
+            : messages.get("referral.gui.invitee-claimable", Arg.text("name", invitee.name()),
+                Arg.text("played", duration(invitee.minutes())), Arg.text("hours", next));
         ItemStack head = head(inviteeId, name, lore);
         if (next != null) {
             glint(head);
@@ -455,7 +455,7 @@ public class ReferralGui implements Listener {
             case CLAIMABLE -> "referral.gui.milestone-claimable";
             default -> "referral.gui.milestone-locked";
         };
-        return messages().get(key, "%hours%", milestone.hours(), "%reward%", Utils.colorize(reward.display()));
+        return messages().get(key, Arg.text("hours", milestone.hours()), Arg.trusted("reward", reward.display()));
     }
 
     /** Exactly what a reward hands over: its items, or every option of the pool it draws from. */
@@ -476,7 +476,7 @@ public class ReferralGui implements Listener {
             return lore;
         }
         lore.add(messages.get("gui.reward-preview-one"));
-        RewardPreview.Preview preview = RewardPreview.preview(pool);
+        RewardPreview.Preview preview = RewardPreview.preview(pool, messages.get("gui.reward-other"));
         for (String option : preview.lines()) {
             lore.add(Utils.colorize(option));
         }
@@ -538,7 +538,7 @@ public class ReferralGui implements Listener {
         int shownPage = Math.max(0, Math.min(page, pages - 1));
 
         Marker marker = new Marker(View.PICK, shownPage, null);
-        Inventory inventory = Bukkit.createInventory(marker, SIZE, messages.get("referral.gui.pick-title"));
+        Inventory inventory = Bukkit.createInventory(marker, SIZE, messages.title("referral.gui.pick-title"));
         marker.inventory = inventory;
         List<Player> slice = others.subList(shownPage * PLAYERS_PER_PAGE,
             Math.min(others.size(), (shownPage + 1) * PLAYERS_PER_PAGE));
@@ -546,7 +546,7 @@ public class ReferralGui implements Listener {
             Player other = slice.get(index);
             marker.shown.add(other.getUniqueId());
             inventory.setItem(index, head(other.getUniqueId(), messages.get("referral.gui.pick-player",
-                "%name%", other.getName()), List.of(messages.get("referral.gui.pick-player-lore"))));
+                Arg.text("name", other.getName())), List.of(messages.get("referral.gui.pick-player-lore"))));
         }
         inventory.setItem(BACK_SLOT, item(Material.OAK_DOOR, messages.get("referral.gui.pick-back"), List.of()));
         pageArrows(inventory, marker, shownPage, pages);
@@ -575,11 +575,11 @@ public class ReferralGui implements Listener {
         ReferralData data = referrals().getStore().peek(inviter);
         String name = data == null ? "?" : data.name();
         Marker marker = new Marker(View.CONFIRM, 0, inviter);
-        Inventory inventory = Bukkit.createInventory(marker, CONFIRM_SIZE, messages.get("referral.gui.confirm-title"));
+        Inventory inventory = Bukkit.createInventory(marker, CONFIRM_SIZE, messages.title("referral.gui.confirm-title"));
         marker.inventory = inventory;
-        inventory.setItem(CONFIRM_SLOT, item(Material.LIME_CONCRETE, messages.get("referral.gui.confirm", "%name%", name),
+        inventory.setItem(CONFIRM_SLOT, item(Material.LIME_CONCRETE, messages.get("referral.gui.confirm", Arg.text("name", name)),
             List.of(messages.get("referral.gui.confirm-lore"))));
-        inventory.setItem(CONFIRM_HEAD_SLOT, head(inviter, messages.get("referral.gui.pick-player", "%name%", name),
+        inventory.setItem(CONFIRM_HEAD_SLOT, head(inviter, messages.get("referral.gui.pick-player", Arg.text("name", name)),
             List.of()));
         inventory.setItem(CANCEL_SLOT, item(Material.RED_CONCRETE, messages.get("referral.gui.cancel"), List.of()));
         fill(inventory);
@@ -596,7 +596,7 @@ public class ReferralGui implements Listener {
             refused = Link.SELF;
         }
         if (refused != null) {
-            player.sendMessage(messages().get(linkKey(refused), "%name%", name));
+            messages().send(player, linkKey(refused), Arg.text("name", name));
             return;
         }
         player.openInventory(buildConfirm(inviter));
@@ -640,7 +640,7 @@ public class ReferralGui implements Listener {
     private void clickMain(Player player, Marker marker, int slot) {
         if (slot == BACK_SLOT) {
             if (!player.hasPermission("activity.use")) {
-                player.sendMessage(messages().get("admin.no-permission"));
+                messages().send(player, "admin.no-permission");
                 return;
             }
             sound(player);
@@ -671,7 +671,7 @@ public class ReferralGui implements Listener {
         if (slot == INVITER_SLOT) {
             Link refused = referrals().linkable(player.getUniqueId());
             if (refused != null) {
-                player.sendMessage(messages().get(linkKey(refused), "%name%", ""));
+                messages().send(player, linkKey(refused), Arg.text("name", ""));
                 return;
             }
             sound(player);
@@ -689,7 +689,7 @@ public class ReferralGui implements Listener {
         if (invitee >= 0 && invitee < marker.shown.size()) {
             List<Claim> claims = referrals().claimAllForInvitee(player, marker.shown.get(invitee));
             if (claims.isEmpty()) {
-                player.sendMessage(messages().get("referral.claim.nothing"));
+                messages().send(player, "referral.claim.nothing");
             } else {
                 report(player, claims.get(claims.size() - 1));
             }
@@ -720,12 +720,18 @@ public class ReferralGui implements Listener {
         } else if (slot == TYPE_NAME_SLOT) {
             sound(player);
             referrals().runNextTick(player::closeInventory);
-            String text = messages().get("referral.type-name-chat");
-            player.sendMessage(LegacyComponentSerializer.legacySection().deserialize(text)
-                .clickEvent(ClickEvent.suggestCommand("/referral invitedby ")));
+            typeNamePrompt(player);
         } else if (slot >= 0 && slot < marker.shown.size()) {
             sound(player);
             show(player, () -> buildConfirm(marker.shown.get(slot)));
+        }
+    }
+
+    // The click is added here, so a server that changes the wording cannot lose it.
+    private void typeNamePrompt(Player player) {
+        Message text = messages().message("referral.type-name-chat");
+        if (!text.isEmpty()) {
+            player.sendMessage(text.component().clickEvent(ClickEvent.suggestCommand("/referral invitedby ")));
         }
     }
 
@@ -740,12 +746,12 @@ public class ReferralGui implements Listener {
         }
         Link link = referrals().link(player, marker.target());
         ReferralData inviter = referrals().getStore().peek(marker.target());
-        player.sendMessage(messages().get(linkKey(link), "%name%", inviter == null ? "?" : inviter.name()));
+        messages().send(player, linkKey(link), Arg.text("name", inviter == null ? "?" : inviter.name()));
         if (link == Link.LINKED) {
             player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
             Player online = Bukkit.getPlayer(marker.target());
             if (online != null) {
-                online.sendMessage(messages().get("referral.linked-inviter", "%name%", player.getName()));
+                messages().send(online, "referral.linked-inviter", Arg.text("name", player.getName()));
             }
         }
         show(player, () -> build(player, 0));
@@ -759,7 +765,7 @@ public class ReferralGui implements Listener {
             }
             return;
         }
-        player.sendMessage(messages().get("referral.claim." + claim.name().toLowerCase(Locale.ROOT).replace('_', '-')));
+        messages().send(player, "referral.claim." + claim.name().toLowerCase(Locale.ROOT).replace('_', '-'));
     }
 
     static String linkKey(Link link) {

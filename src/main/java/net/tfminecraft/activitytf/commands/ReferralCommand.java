@@ -17,6 +17,7 @@ import net.tfminecraft.activitytf.managers.ReferralManager.Link;
 import net.tfminecraft.activitytf.managers.ReferralManager.Side;
 import net.tfminecraft.activitytf.models.ReferralData;
 import net.tfminecraft.activitytf.utils.Utils;
+import net.tfminecraft.tlibs.feedback.Arg;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -57,16 +58,16 @@ public class ReferralCommand implements CommandExecutor, TabCompleter {
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         String sub = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
         if (sub.equals("help") && !sender.hasPermission(ADMIN)) {
-            sender.sendMessage(messages().get("referral.usage"));
+            messages().send(sender, "referral.usage");
             return true;
         }
         if (ADMIN_SUBCOMMANDS.contains(sub)) {
             if (!sender.hasPermission(ADMIN)) {
-                sender.sendMessage(messages().get("admin.no-permission"));
+                messages().send(sender, "admin.no-permission");
                 return true;
             }
             switch (sub) {
-                case "help" -> messages().lines("referral.admin.help").forEach(sender::sendMessage);
+                case "help" -> messages().send(sender, "referral.admin.help");
                 case "info" -> info(sender, args);
                 case "link" -> link(sender, args);
                 case "unlink" -> unlink(sender, args);
@@ -81,11 +82,11 @@ public class ReferralCommand implements CommandExecutor, TabCompleter {
         }
 
         if (!(sender instanceof Player player)) {
-            sender.sendMessage(messages().get("admin.players-only"));
+            messages().send(sender, "admin.players-only");
             return true;
         }
         if (!player.hasPermission(USE)) {
-            player.sendMessage(messages().get("admin.no-permission"));
+            messages().send(player, "admin.no-permission");
             return true;
         }
         if (sub.isEmpty()) {
@@ -93,9 +94,9 @@ public class ReferralCommand implements CommandExecutor, TabCompleter {
         } else if (sub.equals("invitedby") && args.length == 2) {
             gui.confirmTyped(player, args[1]);
         } else {
-            player.sendMessage(messages().get("referral.usage"));
+            messages().send(player, "referral.usage");
             if (player.hasPermission(ADMIN)) {
-                player.sendMessage(messages().get("referral.usage-admin"));
+                messages().send(player, "referral.usage-admin");
             }
         }
         return true;
@@ -107,7 +108,7 @@ public class ReferralCommand implements CommandExecutor, TabCompleter {
 
     private UUID target(CommandSender sender, String[] args, int length, int index) {
         if (args.length != length) {
-            sender.sendMessage(messages().get("referral.usage-admin"));
+            messages().send(sender, "referral.usage-admin");
             return null;
         }
         return account(sender, args[index]);
@@ -116,7 +117,7 @@ public class ReferralCommand implements CommandExecutor, TabCompleter {
     private UUID account(CommandSender sender, String name) {
         UUID uuid = referrals().find(name);
         if (uuid == null) {
-            sender.sendMessage(messages().get("referral.admin.unknown", "%name%", name));
+            messages().send(sender, "referral.admin.unknown", Arg.text("name", name));
         }
         return uuid;
     }
@@ -131,7 +132,8 @@ public class ReferralCommand implements CommandExecutor, TabCompleter {
         List<String> invited = new ArrayList<>();
         for (UUID invitee : referrals().invitees(uuid)) {
             ReferralData other = referrals().getStore().peek(invitee);
-            invited.add(other.name() + " (" + other.minutes() / 60 + "h, claimed " + other.inviterClaimed() + ")");
+            invited.add(messages().part("referral.admin.info-invited", Arg.text("name", other.name()),
+                Arg.text("hours", other.minutes() / 60), Arg.text("claimed", other.inviterClaimed())));
         }
         List<String> counted = new ArrayList<>();
         for (UUID invitee : referrals().completedInvitees(uuid)) {
@@ -139,18 +141,18 @@ public class ReferralCommand implements CommandExecutor, TabCompleter {
         }
         List<String> flags = new ArrayList<>();
         if (data.held()) {
-            flags.add("held");
+            flags.add(messages().part("referral.admin.info-flag-held"));
         }
         if (data.rareExcluded()) {
-            flags.add("rare-excluded");
+            flags.add(messages().part("referral.admin.info-flag-rare-excluded"));
         }
-        sender.sendMessage(messages().get("referral.admin.info", "%name%", data.name(), "%minutes%", data.minutes(),
-            "%hours%", data.minutes() / 60, "%inviter%", inviter == null ? "-" : inviter.name(),
-            "%claimed%", data.claimed(), "%inviter-claimed%", data.inviterClaimed(),
-            "%invited%", invited.isEmpty() ? "-" : String.join(", ", invited),
-            "%completed%", counted.size(), "%counted%", counted.isEmpty() ? "-" : String.join(", ", counted),
-            "%rare%", data.rareClaimed(), "%counted-for%", name(data.rareCountedFor()),
-            "%flags%", flags.isEmpty() ? "-" : String.join(", ", flags)));
+        messages().send(sender, "referral.admin.info", Arg.text("name", data.name()), Arg.text("minutes", data.minutes()),
+            Arg.text("hours", data.minutes() / 60), Arg.text("inviter", inviter == null ? "-" : inviter.name()),
+            Arg.text("claimed", data.claimed()), Arg.text("inviter-claimed", data.inviterClaimed()),
+            Arg.trusted("invited", invited.isEmpty() ? "-" : String.join(", ", invited)),
+            Arg.text("completed", counted.size()), Arg.text("counted", counted.isEmpty() ? "-" : String.join(", ", counted)),
+            Arg.text("rare", data.rareClaimed()), Arg.text("counted-for", name(data.rareCountedFor())),
+            Arg.trusted("flags", flags.isEmpty() ? "-" : String.join(", ", flags)));
     }
 
     private String name(UUID uuid) {
@@ -176,7 +178,7 @@ public class ReferralCommand implements CommandExecutor, TabCompleter {
             case LOOP -> "referral.admin.link-loop";
             default -> "referral.admin.link-failed";
         };
-        sender.sendMessage(messages().get(key, "%name%", args[1], "%inviter%", args[2]));
+        messages().send(sender, key, Arg.text("name", args[1]), Arg.text("inviter", args[2]));
         audit(sender, "action=staff-link target=" + uuid + " from=" + before + " inviter=" + inviter
             + " result=" + (result == Link.FAILED ? "save-failed" : result.name().toLowerCase(Locale.ROOT)));
     }
@@ -189,8 +191,8 @@ public class ReferralCommand implements CommandExecutor, TabCompleter {
         UUID before = referrals().getStore().peek(uuid).invitedBy();
         int done = referrals().unlink(uuid);
         String result = done == ReferralManager.SAVE_FAILED ? "save-failed" : done > 0 ? "done" : "not-linked";
-        sender.sendMessage(messages().get(done == ReferralManager.SAVE_FAILED ? "referral.admin.save-failed"
-            : done > 0 ? "referral.admin.unlinked" : "referral.admin.not-linked", "%name%", args[1]));
+        messages().send(sender, done == ReferralManager.SAVE_FAILED ? "referral.admin.save-failed"
+            : done > 0 ? "referral.admin.unlinked" : "referral.admin.not-linked", Arg.text("name", args[1]));
         audit(sender, "action=unlink target=" + uuid + " from=" + before + " result=" + result);
     }
 
@@ -204,17 +206,17 @@ public class ReferralCommand implements CommandExecutor, TabCompleter {
             return;
         }
         if (one.equals(other)) {
-            sender.sendMessage(messages().get("referral.usage-admin"));
+            messages().send(sender, "referral.usage-admin");
             return;
         }
         int allowed = referrals().toggleIpPair(one, other);
         if (allowed == ReferralManager.SAVE_FAILED) {
-            sender.sendMessage(messages().get("referral.admin.save-failed"));
+            messages().send(sender, "referral.admin.save-failed");
             audit(sender, "action=allowip target=" + one + " other=" + other + " result=save-failed");
             return;
         }
-        sender.sendMessage(messages().get(allowed > 0 ? "referral.admin.ip-pair-on" : "referral.admin.ip-pair-off",
-            "%name%", args[1], "%other%", args[2]));
+        messages().send(sender, allowed > 0 ? "referral.admin.ip-pair-on" : "referral.admin.ip-pair-off",
+            Arg.text("name", args[1]), Arg.text("other", args[2]));
         audit(sender, "action=allowip target=" + one + " other=" + other + " allowed=" + (allowed > 0)
             + " result=done");
     }
@@ -226,7 +228,7 @@ public class ReferralCommand implements CommandExecutor, TabCompleter {
         }
         int minutes = number(args[2]);
         if (minutes == 0 || Math.abs(minutes) > MAX_ADD_MINUTES) {
-            sender.sendMessage(messages().get("referral.usage-admin"));
+            messages().send(sender, "referral.usage-admin");
             return;
         }
         int before = referrals().getStore().peek(uuid).minutes();
@@ -241,7 +243,7 @@ public class ReferralCommand implements CommandExecutor, TabCompleter {
         }
         int minutes = number(args[2]);
         if (minutes < 0 || minutes > MAX_SET_MINUTES || minutes == 0 && !args[2].strip().equals("0")) {
-            sender.sendMessage(messages().get("referral.usage-admin"));
+            messages().send(sender, "referral.usage-admin");
             return;
         }
         int before = referrals().getStore().peek(uuid).minutes();
@@ -250,11 +252,11 @@ public class ReferralCommand implements CommandExecutor, TabCompleter {
 
     private void timeSet(CommandSender sender, String name, UUID uuid, String action, int before, int after) {
         if (after == ReferralManager.SAVE_FAILED) {
-            sender.sendMessage(messages().get("referral.admin.save-failed"));
+            messages().send(sender, "referral.admin.save-failed");
             audit(sender, "action=" + action + " target=" + uuid + " result=save-failed");
             return;
         }
-        sender.sendMessage(messages().get("referral.admin.time-added", "%name%", name, "%minutes%", after));
+        messages().send(sender, "referral.admin.time-added", Arg.text("name", name), Arg.text("minutes", after));
         audit(sender, "action=" + action + " target=" + uuid + " minutes=" + before + "->" + after + " result=done");
     }
 
@@ -272,7 +274,7 @@ public class ReferralCommand implements CommandExecutor, TabCompleter {
         Integer hours = which(args[2]);
         Side side = side(args[3]);
         if (hours != null && hours <= 0 || side == null) {
-            sender.sendMessage(messages().get("referral.usage-admin"));
+            messages().send(sender, "referral.usage-admin");
             return;
         }
         ReferralData data = referrals().getStore().peek(uuid);
@@ -282,8 +284,8 @@ public class ReferralCommand implements CommandExecutor, TabCompleter {
         String result = result(changed, "no-milestone");
         String key = !result.equals("done") ? "referral.admin." + result
             : unclaim ? "referral.admin.unclaimed" : "referral.admin.marked";
-        sender.sendMessage(messages().get(key, "%name%", args[1], "%which%", what,
-            "%side%", side.name().toLowerCase(Locale.ROOT), "%count%", Math.max(0, changed)));
+        messages().send(sender, key, Arg.text("name", args[1]), Arg.text("which", what),
+            Arg.text("side", side.name().toLowerCase(Locale.ROOT)), Arg.text("count", Math.max(0, changed)));
         audit(sender, "action=" + (unclaim ? "unclaim" : "markclaimed") + " target=" + uuid + " milestone=" + what
             + " side=" + side.name().toLowerCase(Locale.ROOT) + " changed=" + Math.max(0, changed)
             + " before=" + Utils.quotedForLog(before) + " after="
@@ -304,7 +306,7 @@ public class ReferralCommand implements CommandExecutor, TabCompleter {
             return;
         }
         if (!action.equals("unclaim") && !action.equals("markclaimed")) {
-            sender.sendMessage(messages().get("referral.usage-admin"));
+            messages().send(sender, "referral.usage-admin");
             return;
         }
         UUID uuid = target(sender, args, 4, 2);
@@ -313,7 +315,7 @@ public class ReferralCommand implements CommandExecutor, TabCompleter {
         }
         Integer players = which(args[3]);
         if (players != null && players <= 0) {
-            sender.sendMessage(messages().get("referral.usage-admin"));
+            messages().send(sender, "referral.usage-admin");
             return;
         }
         boolean unclaim = action.equals("unclaim");
@@ -324,7 +326,7 @@ public class ReferralCommand implements CommandExecutor, TabCompleter {
         String result = result(changed, "no-rare-step");
         String key = !result.equals("done") ? "referral.admin." + result
             : unclaim ? "referral.admin.rare-unclaimed" : "referral.admin.rare-marked";
-        sender.sendMessage(messages().get(key, "%name%", args[2], "%which%", what, "%count%", Math.max(0, changed)));
+        messages().send(sender, key, Arg.text("name", args[2]), Arg.text("which", what), Arg.text("count", Math.max(0, changed)));
         audit(sender, "action=rare-" + action + " target=" + uuid + " step=" + what + " changed=" + Math.max(0, changed)
             + " before=" + before + " after=" + data.rareClaimed() + " result=" + result);
     }
@@ -340,7 +342,7 @@ public class ReferralCommand implements CommandExecutor, TabCompleter {
 
     private void flag(CommandSender sender, String name, UUID uuid, String action, int changed, String done) {
         String result = changed == 0 ? "unchanged" : result(changed, "unchanged");
-        sender.sendMessage(messages().get(result.equals("done") ? done : "referral.admin." + result, "%name%", name));
+        messages().send(sender, result.equals("done") ? done : "referral.admin." + result, Arg.text("name", name));
         audit(sender, "action=" + action + " target=" + uuid + " result=" + result);
     }
 

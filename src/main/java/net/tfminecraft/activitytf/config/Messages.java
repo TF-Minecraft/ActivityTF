@@ -1,98 +1,92 @@
 package net.tfminecraft.activitytf.config;
 
-import org.bukkit.configuration.file.YamlConfiguration;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import net.tfminecraft.tlibs.feedback.Arg;
+import net.tfminecraft.tlibs.feedback.Look;
+import net.tfminecraft.tlibs.feedback.Message;
+import net.tfminecraft.tlibs.feedback.MessageType;
+import net.tfminecraft.tlibs.feedback.PluginMessages;
+import net.tfminecraft.tlibs.feedback.Theme;
+import org.bukkit.command.CommandSender;
 import org.bukkit.plugin.java.JavaPlugin;
-import net.tfminecraft.activitytf.utils.Utils;
 
-import java.io.File;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.io.Reader;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
+/**
+ * Every text players see, from messages.yml through TLibs. The file gives each text its type; one without a type is
+ * {@link MessageType#INFO}. The live file only holds what a server changes and is never rewritten.
+ */
 public class Messages {
 
     public static final String FILE = "messages.yml";
 
+    private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.builder()
+        .hexColors().useUnusualXRepeatedCharacterHexFormat().build();
+
+    // No colour of its own, for a text that goes inside another one.
+    private static final Theme PLAIN = new Theme("plain", new Look(null, false, false, false, ""), Map.of());
+
     private final JavaPlugin plugin;
 
-    private volatile YamlConfiguration messages;
+    private volatile PluginMessages texts;
 
     public Messages(JavaPlugin plugin) {
         this.plugin = plugin;
     }
 
+    /** Reads the files again; a live file that cannot be read keeps the texts it had. */
     public void reload() {
-        File file = new File(plugin.getDataFolder(), FILE);
-        if (!file.exists()) {
-            plugin.saveResource(FILE, false);
+        if (texts == null) {
+            texts = PluginMessages.load(plugin);
+        } else {
+            texts.reload();
         }
-
-        YamlConfiguration next = YamlConfiguration.loadConfiguration(file);
-
-        YamlConfiguration packaged = loadPackaged();
-        if (packaged != null) {
-            next.setDefaults(packaged);
-        }
-
-        messages = next;
     }
 
-    public String get(String path, Object... placeholderPairs) {
-        String raw = messages.getString(path);
-        if (raw == null) {
-            plugin.getLogger().warning("Missing message '" + path + "' in " + FILE);
-            return path;
-        }
-
-        if (placeholderPairs.length % 2 != 0) {
-            plugin.getLogger().warning("Message '" + path + "' was given an odd number of placeholder arguments.");
-            return Utils.colorize(raw);
-        }
-
-        String message = Utils.colorize(raw);
-        for (int index = 0; index < placeholderPairs.length; index += 2) {
-            message = message.replace(String.valueOf(placeholderPairs[index]),
-                String.valueOf(placeholderPairs[index + 1]));
-        }
-
-        return message;
+    /** What is wrong with the message files, for staff. */
+    public List<String> problems() {
+        return texts.problems();
     }
 
-    /** A list message, one coloured line per entry, with the same placeholders as {@link #get}. */
-    public List<String> lines(String path, Object... placeholderPairs) {
+    public Message message(String path, Arg... args) {
+        return texts.get(path, MessageType.INFO, args);
+    }
+
+    public void send(CommandSender to, String path, Arg... args) {
+        message(path, args).send(to);
+    }
+
+    /** One line with section codes, for an item. */
+    public String get(String path, Arg... args) {
+        return legacy(message(path, args));
+    }
+
+    /** A text of several lines with section codes, for item lore. */
+    public List<String> lines(String path, Arg... args) {
+        Message message = message(path, args);
         List<String> lines = new ArrayList<>();
-        for (String line : messages.getStringList(path)) {
-            String message = Utils.colorize(line);
-            for (int index = 0; index + 1 < placeholderPairs.length; index += 2) {
-                message = message.replace(String.valueOf(placeholderPairs[index]),
-                    String.valueOf(placeholderPairs[index + 1]));
+        if (!message.isEmpty()) {
+            for (Component line : message.itemLines()) {
+                lines.add(LEGACY.serialize(line));
             }
-            lines.add(message);
         }
         return lines;
     }
 
-    public String raw(String path) {
-        String value = messages.getString(path);
-        return value == null ? path : value;
+    /** A menu title, in the colours for light backgrounds. */
+    public String title(String path) {
+        return legacy(message(path).onLightBackground());
     }
 
-    private YamlConfiguration loadPackaged() {
-        try (InputStream stream = plugin.getResource(FILE)) {
-            if (stream == null) {
-                return null;
-            }
-            try (Reader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
-                return YamlConfiguration.loadConfiguration(reader);
-            }
-        } catch (IOException e) {
-            plugin.getLogger().warning("Failed to read the packaged " + FILE + ": " + e.getMessage());
-            return null;
-        }
+    /** Words for inside another text: they take its colour unless the file gives them one. */
+    public String part(String path, Arg... args) {
+        return legacy(message(path, args).withTheme(PLAIN));
     }
 
+    private static String legacy(Message message) {
+        return message.isEmpty() ? "" : message.legacy();
+    }
 }

@@ -20,6 +20,7 @@ import net.tfminecraft.activitytf.models.ActivityDef;
 import net.tfminecraft.activitytf.models.PlayerData;
 import net.tfminecraft.activitytf.models.RecordResult;
 import net.tfminecraft.activitytf.utils.Utils;
+import net.tfminecraft.tlibs.feedback.Arg;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -69,13 +70,13 @@ public class ActivityCommand implements CommandExecutor, TabCompleter, Listener 
             if (anything) {
                 usage(sender);
             } else {
-                sender.sendMessage(messages().get("admin.no-permission"));
+                messages().send(sender, "admin.no-permission");
             }
             return true;
         }
 
         if (!sender.hasPermission(permissionFor(sub))) {
-            sender.sendMessage(messages().get("admin.no-permission"));
+            messages().send(sender, "admin.no-permission");
             if (!sub.equals("check")) {
                 audit(sender, "action=" + sub + " result=denied");
             }
@@ -85,7 +86,8 @@ public class ActivityCommand implements CommandExecutor, TabCompleter, Listener 
         switch (sub) {
             case "reload" -> {
                 manager.reload();
-                sender.sendMessage(messages().get("admin.reloaded"));
+                messages().send(sender, "admin.reloaded");
+                messageProblems(sender);
                 rewardStatus(sender);
                 audit(sender, "action=reload result=done");
             }
@@ -113,12 +115,20 @@ public class ActivityCommand implements CommandExecutor, TabCompleter, Listener 
         manager.reload();
         ActivityConfiguration config = manager.getConfiguration();
         if (!config.applyRewardsNow()) {
-            sender.sendMessage(messages().get("admin.rewards-apply-failed"));
+            messages().send(sender, "admin.rewards-apply-failed");
             audit(sender, "action=rewards-apply week=" + config.rewardWeek() + " result=save-failed");
             return;
         }
-        sender.sendMessage(messages().get("admin.rewards-applied", "%week%", config.rewardWeek()));
+        messages().send(sender, "admin.rewards-applied", Arg.text("week", config.rewardWeek()));
+        messageProblems(sender);
         audit(sender, "action=rewards-apply week=" + config.rewardWeek() + " result=done");
+    }
+
+    private void messageProblems(CommandSender sender) {
+        int count = messages().problems().size();
+        if (count > 0) {
+            messages().send(sender, "admin.message-problems", Arg.text("count", count));
+        }
     }
 
     private void rewardStatus(CommandSender sender) {
@@ -127,24 +137,26 @@ public class ActivityCommand implements CommandExecutor, TabCompleter, Listener 
         if (week == null) {
             return;
         }
-        sender.sendMessage(messages().get("admin.rewards-locked", "%week%", week));
-        sender.sendMessage(config.rewardsPending()
-            ? messages().get("admin.rewards-pending", "%reset%", config.nextReset(week))
-            : messages().get("admin.rewards-in-sync"));
+        messages().send(sender, "admin.rewards-locked", Arg.text("week", week));
+        if (config.rewardsPending()) {
+            messages().send(sender, "admin.rewards-pending", Arg.text("reset", config.nextReset(week)));
+        } else {
+            messages().send(sender, "admin.rewards-in-sync");
+        }
     }
 
     private void usage(CommandSender sender) {
-        sender.sendMessage(messages().get("admin.usage"));
-        sender.sendMessage(messages().get("admin.usage-addpoints"));
+        messages().send(sender, "admin.usage");
+        messages().send(sender, "admin.usage-addpoints");
     }
 
     private void openGui(CommandSender sender) {
         if (!(sender instanceof Player player)) {
-            sender.sendMessage(messages().get("admin.players-only"));
+            messages().send(sender, "admin.players-only");
             return;
         }
         if (!player.hasPermission("activity.use")) {
-            player.sendMessage(messages().get("admin.no-permission"));
+            messages().send(player, "admin.no-permission");
             return;
         }
         Inventory inventory = gui.build(player);
@@ -170,7 +182,7 @@ public class ActivityCommand implements CommandExecutor, TabCompleter, Listener 
         data.reset(keys.week(), keys.day());
         manager.getStore().markDirty();
 
-        sender.sendMessage(messages().get("admin.reset-done", "%player%", name(target, args[1])));
+        messages().send(sender, "admin.reset-done", Arg.text("player", name(target, args[1])));
         audit(sender, "action=reset " + who(target, args[1]) + " result=done");
     }
 
@@ -196,10 +208,8 @@ public class ActivityCommand implements CommandExecutor, TabCompleter, Listener 
         }
 
         int after = today ? data.rerolls() : 0;
-        sender.sendMessage(given
-            ? messages().get("admin.reroll-given", "%before%", before, "%after%", after,
-                "%player%", name(target, args[1]))
-            : messages().get("admin.reroll-none-used", "%player%", name(target, args[1])));
+        messages().send(sender, given ? "admin.reroll-given" : "admin.reroll-none-used",
+            Arg.text("before", before), Arg.text("after", after), Arg.text("player", name(target, args[1])));
         audit(sender, "action=givereroll " + who(target, args[1]) + " rerolls=" + before + "->" + after
             + " result=" + (given ? "done" : "noop"));
     }
@@ -224,7 +234,7 @@ public class ActivityCommand implements CommandExecutor, TabCompleter, Listener 
         String player = name(target, args[1]);
         PlayerData data = manager.getStore().peek(target.getUniqueId());
         if (data == null) {
-            sender.sendMessage(messages().get("admin.check-no-data", "%player%", player));
+            messages().send(sender, "admin.check-no-data", Arg.text("player", player));
             return;
         }
 
@@ -235,26 +245,26 @@ public class ActivityCommand implements CommandExecutor, TabCompleter, Listener 
         int points = currentWeek ? Math.min(data.points(), config.barMax()) : 0;
         int claimed = currentWeek ? Math.min(data.claimedPoints(), config.barMax()) : 0;
 
-        sender.sendMessage(messages().get("admin.check-header", "%player%", player));
+        messages().send(sender, "admin.check-header", Arg.text("player", player));
         if (!today) {
-            sender.sendMessage(messages().get("admin.check-stale",
-                "%week%", data.weekKey(), "%day%", data.dayKey()));
+            messages().send(sender, "admin.check-stale",
+                Arg.text("week", data.weekKey()), Arg.text("day", data.dayKey()));
         }
-        sender.sendMessage(messages().get("admin.check-points", "%points%", points,
-            "%max%", config.barMax(), "%claimed%", claimed));
+        messages().send(sender, "admin.check-points", Arg.text("points", points),
+            Arg.text("max", config.barMax()), Arg.text("claimed", claimed));
         int dailyPoints = today ? Math.min(data.dailyPoints(), config.dailyMax()) : 0;
-        sender.sendMessage(messages().get("admin.check-daily", "%points%", dailyPoints,
-            "%max%", config.dailyMax()));
-        sender.sendMessage(messages().get("admin.check-rerolls", "%used%", today ? data.rerolls() : 0,
-            "%max%", config.rerollsPerDay()));
-        sender.sendMessage(messages().get(today && data.dailyRewardClaimed()
-            ? "admin.check-daily-reward-claimed" : "admin.check-daily-reward-unclaimed"));
-        sender.sendMessage(messages().get("admin.check-keys", "%week%", data.weekKey(),
-            "%day%", data.dayKey()));
+        messages().send(sender, "admin.check-daily", Arg.text("points", dailyPoints),
+            Arg.text("max", config.dailyMax()));
+        messages().send(sender, "admin.check-rerolls", Arg.text("used", today ? data.rerolls() : 0),
+            Arg.text("max", config.rerollsPerDay()));
+        messages().send(sender, today && data.dailyRewardClaimed()
+            ? "admin.check-daily-reward-claimed" : "admin.check-daily-reward-unclaimed");
+        messages().send(sender, "admin.check-keys", Arg.text("week", data.weekKey()),
+            Arg.text("day", data.dayKey()));
 
         List<String> tasks = today ? data.tasks() : List.of();
         if (tasks.isEmpty()) {
-            sender.sendMessage(messages().get("admin.check-no-tasks"));
+            messages().send(sender, "admin.check-no-tasks");
             return;
         }
 
@@ -264,10 +274,10 @@ public class ActivityCommand implements CommandExecutor, TabCompleter, Listener 
             String display = def == null ? id
                 : ChatColor.stripColor(Utils.colorize(def.display()));
             int count = data.count(id);
-            sender.sendMessage(data.isRevealed(id)
-                ? messages().get("admin.check-task-revealed", "%slot%", slot + 1, "%count%", count,
-                    "%points%", def == null ? 0 : def.rawWorth(count), "%activity%", display)
-                : messages().get("admin.check-task-hidden", "%slot%", slot + 1, "%activity%", display));
+            messages().send(sender,
+                data.isRevealed(id) ? "admin.check-task-revealed" : "admin.check-task-hidden",
+                Arg.text("slot", slot + 1), Arg.text("count", count),
+                Arg.text("points", def == null ? 0 : def.rawWorth(count)), Arg.text("activity", display));
         }
     }
 
@@ -304,29 +314,23 @@ public class ActivityCommand implements CommandExecutor, TabCompleter, Listener 
         try {
             count = Integer.parseInt(args[3]);
         } catch (NumberFormatException e) {
-            sender.sendMessage(messages().get("admin.invalid-number", "%value%", args[3]));
+            messages().send(sender, "admin.invalid-number", Arg.text("value", args[3]));
             audit(sender, "action=add " + who(target, args[1]) + " result=invalid-number");
             return;
         }
 
         if (count <= 0 || count > MAX_ADD) {
-            sender.sendMessage(messages().get("admin.out-of-range", "%max%", MAX_ADD));
+            messages().send(sender, "admin.out-of-range", Arg.text("max", MAX_ADD));
             audit(sender, "action=add " + who(target, args[1]) + " result=out-of-range");
             return;
         }
 
         Added added = add(target.getUniqueId(), args[2], count, forced(args));
         Outcome outcome = added.outcome();
-        sender.sendMessage(switch (outcome) {
-            case ADDED, CAPPED_ACTIVITY, CAPPED_DAILY, CAPPED_VOTE_SHARE, CAPPED_WEEKLY, CLAMPED_WEEKLY ->
-                messages().get(
-                    outcome == Outcome.ADDED && added.points() > 0 ? ADD_DONE_POINTS : outcome.messageKey(),
-                    "%count%", count, "%activity%", args[2], "%player%", name(target, args[1]),
-                    "%points%", added.points(), "%max%", manager.getConfiguration().barMax());
-            case NOT_A_TASK, HELD -> messages().get(outcome.messageKey(),
-                "%count%", count, "%activity%", args[2], "%player%", name(target, args[1]));
-            case UNKNOWN_ACTIVITY -> messages().get(outcome.messageKey(), "%activity%", args[2]);
-        });
+        messages().send(sender,
+            outcome == Outcome.ADDED && added.points() > 0 ? ADD_DONE_POINTS : outcome.messageKey(),
+            Arg.text("count", count), Arg.text("activity", args[2]), Arg.text("player", name(target, args[1])),
+            Arg.text("points", added.points()), Arg.text("max", manager.getConfiguration().barMax()));
         audit(sender, "action=add " + who(target, args[1]) + " activity=" + quoted(args[2])
             + " count=" + count + " force=" + forced(args) + " points=" + added.points()
             + " result=" + outcome);
@@ -354,8 +358,8 @@ public class ActivityCommand implements CommandExecutor, TabCompleter, Listener 
             points = 0;
         }
         if (points <= 0) {
-            sender.sendMessage(messages().get("admin.addpoints-invalid",
-                "%value%", ChatColor.stripColor(Utils.colorize(args[2]))));
+            messages().send(sender, "admin.addpoints-invalid",
+                Arg.text("value", ChatColor.stripColor(Utils.colorize(args[2]))));
             audit(sender, "action=addpoints " + who(target, args[1]) + " value=" + quoted(args[2])
                 + " result=invalid-number");
             return;
@@ -363,9 +367,9 @@ public class ActivityCommand implements CommandExecutor, TabCompleter, Listener 
 
         RecordResult result = manager.recordPoints(target.getUniqueId(), points);
         boolean all = result.pointsAwarded() == points;
-        sender.sendMessage(messages().get(all ? "admin.addpoints-done" : "admin.addpoints-clamped",
-            "%points%", result.pointsAwarded(), "%requested%", points,
-            "%max%", manager.getConfiguration().barMax(), "%player%", name(target, args[1])));
+        messages().send(sender, all ? "admin.addpoints-done" : "admin.addpoints-clamped",
+            Arg.text("points", result.pointsAwarded()), Arg.text("requested", points),
+            Arg.text("max", manager.getConfiguration().barMax()), Arg.text("player", name(target, args[1])));
         audit(sender, "action=addpoints " + who(target, args[1]) + " requested=" + points
             + " points=" + result.pointsAwarded() + " result=" + result.outcome());
     }
@@ -428,7 +432,7 @@ public class ActivityCommand implements CommandExecutor, TabCompleter, Listener 
 
         OfflinePlayer cached = Bukkit.getOfflinePlayerIfCached(name);
         if (cached == null || !cached.hasPlayedBefore()) {
-            sender.sendMessage(messages().get("admin.unknown-player", "%player%", name));
+            messages().send(sender, "admin.unknown-player", Arg.text("player", name));
             return null;
         }
         return cached;

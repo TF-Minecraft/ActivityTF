@@ -1,5 +1,6 @@
 package net.tfminecraft.activitytf.gui;
 
+import net.tfminecraft.activitytf.testsupport.Lines;
 import org.bukkit.Material;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryAction;
@@ -56,7 +57,7 @@ class ReferralGuiTest {
     private static List<String> said(PlayerMock player) {
         List<String> lines = new ArrayList<>();
         for (String line = player.nextMessage(); line != null; line = player.nextMessage()) {
-            lines.add(line);
+            lines.add(Lines.plain(line));
         }
         return lines;
     }
@@ -226,6 +227,18 @@ class ReferralGuiTest {
     }
 
     @Test
+    void aServerCanTurnTheTypeNameLineOff() throws Exception {
+        java.nio.file.Files.writeString(
+            fixture.plugin.getDataFolder().toPath().resolve("messages.yml"), "referral:\n  type-name-chat: \"\"\n");
+        fixture.manager.reload();
+        TestPlayer player = fixture.join("Newbie", "10.0.0.2");
+        player.openInventory(gui.buildPicker(player, 0));
+        said(player);
+        click(player, ReferralGui.TYPE_NAME_SLOT);
+        assertEquals(List.of(), said(player));
+    }
+
+    @Test
     void aTypedNameOpensTheSameConfirmOrSaysWhyNot() {
         TestPlayer inviter = fixture.join("Inviter", "10.0.0.1");
         TestPlayer player = fixture.join("Newbie", "10.0.0.2");
@@ -280,12 +293,12 @@ class ReferralGuiTest {
         Inventory inventory = top(inviter);
         ItemStack alpha = inventory.getItem(ReferralGui.FIRST_INVITEE_SLOT);
         assertEquals(Material.PLAYER_HEAD, alpha.getType());
-        assertTrue(name(alpha).contains("Alpha") && name(alpha).contains("CLAIM 1h"));
+        assertTrue(name(alpha).contains("Alpha") && name(alpha).contains("Claim 1h"));
         assertEquals(Boolean.TRUE, alpha.getItemMeta().getEnchantmentGlintOverride());
         assertTrue(lore(alpha).stream().anyMatch(line -> line.contains("Counts for your rare track")
             && !line.contains(" at ")));
         ItemStack beta = inventory.getItem(ReferralGui.FIRST_INVITEE_SLOT + 1);
-        assertFalse(name(beta).contains("CLAIM"));
+        assertFalse(name(beta).contains("Claim"));
         assertTrue(lore(beta).stream().anyMatch(line -> line.contains("✔")));
         assertTrue(name(inventory.getItem(ReferralGui.INVITED_HEADER_SLOT)).contains("(2)"));
         assertTrue(name(inventory.getItem(ReferralGui.RARE_SLOT)).contains("2 players"));
@@ -332,7 +345,7 @@ class ReferralGuiTest {
         said(inviter);
         click(inviter, ReferralGui.BACK_SLOT);
         assertEquals(1, activityOpened.size(), "the way back needs activity.use");
-        assertTrue(said(inviter).stream().anyMatch(line -> line.contains("No permission")));
+        assertTrue(said(inviter).stream().anyMatch(line -> line.contains("have permission")));
         TestPlayer gone = fixture.join("Gone", "10.9.9.9");
         gone.openInventory(gui.build(gone, 0));
         InventoryClickEvent late = new InventoryClickEvent(gone.getOpenInventory(),

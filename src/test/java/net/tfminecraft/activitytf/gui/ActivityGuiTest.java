@@ -1,5 +1,7 @@
 package net.tfminecraft.activitytf.gui;
 
+import net.tfminecraft.activitytf.testsupport.Lines;
+import net.tfminecraft.tlibs.feedback.Arg;
 import org.bukkit.Material;
 import org.bukkit.Bukkit;
 import org.bukkit.Server;
@@ -243,6 +245,10 @@ class ActivityGuiTest {
         assertEquals(-1, ActivityGui.taskSlot(slot("REROLL_SLOT")));
     }
 
+    private static List<String> summarize(List<RewardEntry> entries) {
+        return RewardPreview.preview(entries, "Other").lines();
+    }
+
     private static Messages shippedMessages() {
         ActivityManager manager = TestManagers.manager(
             new ActivityDef("a", "&aA", Material.PAPER, null, 1, 1, 0));
@@ -289,8 +295,8 @@ class ActivityGuiTest {
         assertEquals(List.of(
             Utils.colorize("&7first"),
             Utils.colorize("&7second"),
-            messages.get("gui.activity-lore-progress", "%bar%", Utils.colorize(Bar.render(22, 25, 20))),
-            messages.get("gui.activity-lore-today-capped", "%today%", 0, "%cap%", 5)), lore);
+            messages.get("gui.activity-lore-progress", Arg.trusted("bar", Utils.colorize(Bar.render(22, 25, 20)))),
+            messages.get("gui.activity-lore-today-capped", Arg.text("today", 0), Arg.text("cap", 5))), lore);
     }
 
     @Test
@@ -299,17 +305,17 @@ class ActivityGuiTest {
         ActivityDef def = activity("injured", 1, 5, 1);
 
         assertEquals(List.of(
-            messages.get("gui.activity-lore-today-capped", "%today%", 0, "%cap%", 1)),
+            messages.get("gui.activity-lore-today-capped", Arg.text("today", 0), Arg.text("cap", 1))),
             ActivityGui.activityLore(messages, def, 0));
 
         assertEquals(List.of(
-            messages.get("gui.activity-lore-progress", "%bar%", Utils.colorize(Bar.render(1, 1, 20))),
-            messages.get("gui.activity-lore-today-capped", "%today%", 1, "%cap%", 1)),
+            messages.get("gui.activity-lore-progress", Arg.trusted("bar", Utils.colorize(Bar.render(1, 1, 20)))),
+            messages.get("gui.activity-lore-today-capped", Arg.text("today", 1), Arg.text("cap", 1))),
             ActivityGui.activityLore(messages, def, 1));
 
         assertEquals(List.of(
-            messages.get("gui.activity-lore-progress", "%bar%", Utils.colorize(Bar.render(1, 1, 20))),
-            messages.get("gui.activity-lore-today-capped", "%today%", 1, "%cap%", 1)),
+            messages.get("gui.activity-lore-progress", Arg.trusted("bar", Utils.colorize(Bar.render(1, 1, 20)))),
+            messages.get("gui.activity-lore-today-capped", Arg.text("today", 1), Arg.text("cap", 1))),
             ActivityGui.activityLore(messages, def, 3));
     }
 
@@ -320,10 +326,10 @@ class ActivityGuiTest {
 
         assertEquals(List.of(
             messages.get("gui.activity-lore-done-unpaid"),
-            messages.get("gui.activity-lore-today-capped", "%today%", 1, "%cap%", 1)),
+            messages.get("gui.activity-lore-today-capped", Arg.text("today", 1), Arg.text("cap", 1))),
             ActivityGui.activityLore(messages, def, 1, true, true));
         assertEquals(List.of(
-            messages.get("gui.activity-lore-today-capped", "%today%", 0, "%cap%", 1),
+            messages.get("gui.activity-lore-today-capped", Arg.text("today", 0), Arg.text("cap", 1)),
             messages.get("gui.activity-lore-day-full")),
             ActivityGui.activityLore(messages, def, 0, false, true));
         assertEquals(ActivityGui.activityLore(messages, def, 1), ActivityGui.activityLore(messages, def, 1, false, true),
@@ -334,10 +340,10 @@ class ActivityGuiTest {
     void theDailyBarSaysHowManyPointsADayCountAndWhenTheyAreFull() {
         Messages messages = shippedMessages();
 
-        assertEquals(messages.get("gui.daily-bar-lore", "%max%", 10), ActivityGui.dailyBarLore(messages, 9, 10));
+        assertEquals(messages.get("gui.daily-bar-lore", Arg.text("max", 10)), ActivityGui.dailyBarLore(messages, 9, 10));
         assertTrue(ActivityGui.dailyBarLore(messages, 9, 10).contains("10"));
         String full = ActivityGui.dailyBarLore(messages, 10, 10);
-        assertEquals(messages.get("gui.daily-bar-lore-full", "%zone%", Utils.serverZone()), full);
+        assertEquals(messages.get("gui.daily-bar-lore-full", Arg.text("zone", Utils.serverZone())), full);
         assertFalse(full.contains("%zone%"), full);
     }
 
@@ -349,8 +355,8 @@ class ActivityGuiTest {
         List<String> lore = ActivityGui.activityLore(messages, def, 22);
 
         assertEquals(List.of(
-            messages.get("gui.activity-lore-progress", "%bar%", Utils.colorize(Bar.render(22, 25, 20))),
-            messages.get("gui.activity-lore-today-capped", "%today%", 0, "%cap%", 5)), lore);
+            messages.get("gui.activity-lore-progress", Arg.trusted("bar", Utils.colorize(Bar.render(22, 25, 20)))),
+            messages.get("gui.activity-lore-today-capped", Arg.text("today", 0), Arg.text("cap", 5))), lore);
     }
 
     @Test
@@ -363,8 +369,7 @@ class ActivityGuiTest {
         List<String> lore = ActivityGui.weeklyRewardLore(messages, data, List.of(10, 20),
             Map.of(10, steel), 1, Set.of(), pool -> List.of(), unnamed -> null);
 
-        assertEquals(List.of(messages.get("gui.bar-lore-reward", "%points%", 10, "%reward%",
-            Utils.colorize("#50d990x3 #b8906eSteel"))), lore);
+        assertEquals(List.of("Next reward: x3 Steel at 10 points"), lore.stream().map(Lines::plain).toList());
         assertTrue(String.join(" ", lore).contains("Steel"), lore.toString());
     }
 
@@ -379,7 +384,7 @@ class ActivityGuiTest {
         List<String> lore = ActivityGui.weeklyRewardLore(messages, data, List.of(10, 20),
             Map.of(20, ActivityConfiguration.poolRef("pool_prologue")), 1, Set.of(), name -> pool, unnamed -> null);
 
-        assertEquals(messages.get("gui.bar-lore-next-options", "%points%", 20), lore.get(0));
+        assertEquals(messages.get("gui.bar-lore-next-options", Arg.text("points", 20)), lore.get(0));
         assertEquals(messages.get("gui.reward-preview-one"), lore.get(1));
         assertEquals(Utils.colorize("#50d990x2–8 &r#7f7d80Ignitium"), lore.get(2));
         assertEquals(messages.lines("gui.reward-preview-ranges"), lore.subList(3, lore.size()));
@@ -409,7 +414,7 @@ class ActivityGuiTest {
             Map.of(10, steel), 2, Set.of(), pool -> List.of(), unnamed -> null);
 
         assertTrue(lore.get(0).contains("x2"), lore.toString());
-        assertEquals(messages.get("gui.reward-click", "%count%", 1), lore.get(1));
+        assertEquals(messages.get("gui.reward-click", Arg.text("count", 1)), lore.get(1));
     }
 
     private static RewardEntry material(int weight, int amount, String id, String label) {
@@ -431,12 +436,12 @@ class ActivityGuiTest {
         List<String> lore = ActivityGui.weeklyRewardLore(messages, data, List.of(10),
             Map.of(10, ActivityConfiguration.poolRef("pool_act1")), 2, Set.of("pool_act1"), name -> pool, unnamed -> null);
 
-        assertEquals(messages.get("gui.reward-preview-many", "%count%", 2), lore.get(1));
+        assertEquals(messages.get("gui.reward-preview-many", Arg.text("count", 2)), lore.get(1));
         assertEquals(Utils.colorize("#50d990x20–80 &r#7f7d80Ignitium"), lore.get(2));
         assertEquals(Utils.colorize("#50d990x2–8 &r#7f7d80Raw Tin"), lore.get(3));
         assertEquals(Utils.colorize("#50d990x2–8 &r#3b4e60Abyssalite Fragment"), lore.get(4));
         assertEquals(messages.lines("gui.reward-preview-ranges"), lore.subList(5, 7));
-        assertEquals(messages.get("gui.reward-click", "%count%", 1), lore.get(7));
+        assertEquals(messages.get("gui.reward-click", Arg.text("count", 1)), lore.get(7));
     }
 
     @Test
@@ -455,7 +460,7 @@ class ActivityGuiTest {
 
     @Test
     void previewBoundsUseItemsAndNeverMergeDifferentItemsWithTheSameName() {
-        List<String> options = RewardPreview.summarize(List.of(
+        List<String> options = summarize(List.of(
             new RewardEntry(65, "#50d990x999 &7Metal", List.of(),
                 List.of(new RewardEntry.Item("m.materials.ignitium", 2))),
             material(3, 8, "ignitium", "&7Metal"),
@@ -470,7 +475,7 @@ class ActivityGuiTest {
         RewardEntry bundle = new RewardEntry(1, "&7Material bundle", List.of(),
             List.of(new RewardEntry.Item("DIAMOND", 2), new RewardEntry.Item("IRON_INGOT", 3)));
         assertEquals(List.of("&7A title", "&7Material bundle"),
-            RewardPreview.summarize(List.of(command, bundle, command)));
+            summarize(List.of(command, bundle, command)));
     }
 
     @Test
@@ -484,7 +489,7 @@ class ActivityGuiTest {
         List<String> lore = ActivityGui.weeklyRewardLore(messages, data, List.of(10), Map.of(),
             1, Set.of(), name -> pool, unnamed -> null);
         assertEquals(2 + ActivityGui.MAX_PREVIEW_LINES + 1, lore.size());
-        assertEquals(messages.get("gui.reward-preview-more", "%count%", 2), lore.get(lore.size() - 1));
+        assertEquals(messages.get("gui.reward-preview-more", Arg.text("count", 2)), lore.get(lore.size() - 1));
     }
 
     private static RewardEntry bundle(int weight, String display, Object... pathAmounts) {
@@ -510,7 +515,7 @@ class ActivityGuiTest {
             bundle(1, "#50d990x8 #3b4e60Tin" + plus + "#50d990x40 #d8d8d8Iron Ingot",
                 "m.materials.raw_tin", 8, "v.iron_ingot", 40));
 
-        RewardPreview.Preview preview = RewardPreview.preview(pool);
+        RewardPreview.Preview preview = RewardPreview.preview(pool, "Other");
 
         assertEquals(List.of(
             "#50d990x20–80 &r#7f7d80Ignitium &7+ #50d990x20–80 &r#d8d8d8Iron Ingot",
@@ -529,7 +534,7 @@ class ActivityGuiTest {
         RewardEntry splitWhole = bundle(1, "x80 &7Iron", "IRON_INGOT", 64, "IRON_INGOT", 16);
 
         RewardPreview.Preview preview = RewardPreview.preview(List.of(wrongAmount, noQuantity, blankName,
-            splitStacks, splitPile, splitWhole));
+            splitStacks, splitPile, splitWhole), "Other");
 
         assertEquals(List.of(wrongAmount.display(), noQuantity.display(), blankName.display(),
             splitStacks.display(), splitPile.display(), "#50d990x80 &r&7Iron"), preview.lines());
@@ -540,7 +545,7 @@ class ActivityGuiTest {
     void bundlesWithTheSameItemsInAnotherOrderShareALine() {
         RewardPreview.Preview preview = RewardPreview.preview(List.of(
             bundle(1, "x2 &7Diamond + x4 &7Iron", "DIAMOND", 2, "IRON_INGOT", 4),
-            bundle(1, "x8 &7Iron + x6 &7Diamond", "IRON_INGOT", 8, "DIAMOND", 6)));
+            bundle(1, "x8 &7Iron + x6 &7Diamond", "IRON_INGOT", 8, "DIAMOND", 6)), "Other");
 
         assertEquals(List.of("#50d990x2–6 &r&7Diamond &7+ #50d990x4–8 &r&7Iron"), preview.lines());
     }
@@ -580,8 +585,8 @@ class ActivityGuiTest {
         List<String> lore = ActivityGui.weeklyRewardLore(messages, data, List.of(10), Map.of(), 1, Set.of(),
             name -> pool, null);
 
-        assertEquals(messages.get("gui.reward-preview-more", "%count%", 1), lore.get(lore.size() - 1));
-        assertTrue(RewardPreview.preview(pool).ranged());
+        assertEquals(messages.get("gui.reward-preview-more", Arg.text("count", 1)), lore.get(lore.size() - 1));
+        assertTrue(RewardPreview.preview(pool, "Other").ranged());
     }
 
     @Test
@@ -608,13 +613,12 @@ class ActivityGuiTest {
             pool -> Map.of("pool_act1", "&7Act materials", "pool_skin", "&7Skin Scroll").get(pool), false);
 
         assertEquals(List.of(messages.get("gui.bar-lore-later"),
-            messages.get("gui.bar-lore-later-line", "%points%", "20", "%reward%",
-                messages.get("gui.bar-lore-later-many", "%count%", 2, "%reward%", Utils.colorize("&7Act materials"))),
-            messages.get("gui.bar-lore-later-line", "%points%", "30/40/60", "%reward%", Utils.colorize("&7Skin Scroll")),
-            messages.get("gui.bar-lore-later-line", "%points%", "70", "%reward%", Utils.colorize("#50d990x3 &r&7Gem")),
-            messages.get("gui.bar-lore-later-line", "%points%", "80", "%reward%", messages.get("gui.bar-lore-later-random")),
-            messages.get("gui.bar-lore-later-line", "%points%", "85", "%reward%", messages.get("gui.bar-lore-later-random")),
-            messages.get("gui.bar-lore-later-line", "%points%", "90", "%reward%", Utils.colorize("#50d990x6 #b8906eSteel"))),
+            messages.get("gui.bar-lore-later-line", Arg.text("points", "20"), Arg.trusted("reward", messages.get("gui.bar-lore-later-many", Arg.text("count", 2), Arg.trusted("reward", Utils.colorize("&7Act materials"))))),
+            messages.get("gui.bar-lore-later-line", Arg.text("points", "30/40/60"), Arg.trusted("reward", Utils.colorize("&7Skin Scroll"))),
+            messages.get("gui.bar-lore-later-line", Arg.text("points", "70"), Arg.trusted("reward", Utils.colorize("#50d990x3 &r&7Gem"))),
+            messages.get("gui.bar-lore-later-line", Arg.text("points", "80"), Arg.trusted("reward", messages.get("gui.bar-lore-later-random"))),
+            messages.get("gui.bar-lore-later-line", Arg.text("points", "85"), Arg.trusted("reward", messages.get("gui.bar-lore-later-random"))),
+            messages.get("gui.bar-lore-later-line", Arg.text("points", "90"), Arg.trusted("reward", "#50d990x6 <val>Steel"))),
             later);
         assertTrue(ActivityGui.laterRewardLore(messages, 90, List.of(10, 90), drops, 1, Set.of(), pools::get,
             null, false).isEmpty());
@@ -707,7 +711,7 @@ class ActivityGuiTest {
 
     @Test
     void rewardPreviewsNameOutcomesWhoseLabelsAreMissing() {
-        assertEquals(List.of("#50d990x2 &r&7DIAMOND", "&7Other reward"), RewardPreview.summarize(List.of(
+        assertEquals(List.of("#50d990x2 &r&7DIAMOND", "Other"), summarize(List.of(
             new RewardEntry(1, null, List.of(), List.of(new RewardEntry.Item("DIAMOND", 2))),
             new RewardEntry(1, " ", List.of("reward %uuid%"), List.of()))));
     }
@@ -756,7 +760,6 @@ class ActivityGuiTest {
             TestManagers.rerollsPerDay(manager, 1);
             set(ActivityManager.class, manager, "plugin", plugin);
             set(net.tfminecraft.activitytf.store.PlayerStore.class, manager.getStore(), "plugin", plugin);
-            set(ActivityConfiguration.class, manager.getConfiguration(), "guiTitle", "&8Activities");
             set(ActivityConfiguration.class, manager.getConfiguration(), "barLength", 10);
             gui = new ActivityGui(manager);
         }
@@ -779,12 +782,11 @@ class ActivityGuiTest {
         }
 
         String message(String key) {
-            var legacy = net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection();
-            return legacy.serialize(legacy.deserialize(manager.getConfiguration().messages().get(key)));
+            return Lines.plain(manager.getConfiguration().messages().get(key));
         }
 
         String rerollLore() {
-            return gui.build(player).getItem(4).getItemMeta().getLore().get(0);
+            return Lines.plain(gui.build(player).getItem(4).getItemMeta().getLore().get(0));
         }
 
         @Test
@@ -792,7 +794,7 @@ class ActivityGuiTest {
             Inventory inventory = open();
             assertEquals(27, inventory.getSize());
             assertSame(inventory, inventory.getHolder().getInventory());
-            assertEquals("\u00a78Activities", player.getOpenInventory().getTitle());
+            assertEquals("Weekly Activity", Lines.plain(player.getOpenInventory().getTitle()));
             for (int index = 0; index < inventory.getSize(); index++) {
                 assertNotNull(inventory.getItem(index), "Empty slot " + index);
             }
@@ -800,9 +802,9 @@ class ActivityGuiTest {
             assertEquals(Material.NETHER_STAR, inventory.getItem(4).getType());
             assertEquals(Material.EXPERIENCE_BOTTLE, inventory.getItem(5).getType());
             assertEquals(Material.GRAY_DYE, inventory.getItem(10).getType());
-            assertEquals(message("gui.hidden-task-name"), inventory.getItem(10).getItemMeta().getDisplayName());
+            assertEquals(message("gui.hidden-task-name"), Lines.plain(inventory.getItem(10).getItemMeta().getDisplayName()));
             assertEquals(Material.GRAY_STAINED_GLASS_PANE, inventory.getItem(13).getType());
-            assertEquals(message("gui.filler-name"), inventory.getItem(0).getItemMeta().getDisplayName());
+            assertEquals(message("gui.filler-name"), Lines.plain(inventory.getItem(0).getItemMeta().getDisplayName()));
             assertTrue(inventory.getItem(10).getItemMeta().getItemFlags().containsAll(Set.of(
                 ItemFlag.HIDE_ENCHANTS, ItemFlag.HIDE_ATTRIBUTES, ItemFlag.HIDE_STORED_ENCHANTS)));
             var attributes = inventory.getItem(10).getItemMeta().getAttributeModifiers();
@@ -838,7 +840,7 @@ class ActivityGuiTest {
             click(12);
             assertTrue(data().dailyRewardClaimed());
             assertTrue(player.getInventory().contains(Material.DIAMOND, 3));
-            assertNotNull(player.nextMessage());
+            assertNotNull(Lines.plain(player.nextMessage()));
             click(12);
             assertEquals(3, player.getInventory().all(Material.DIAMOND).values().stream()
                 .mapToInt(ItemStack::getAmount).sum());
@@ -857,7 +859,7 @@ class ActivityGuiTest {
             click(11);
 
             assertEquals(Material.EXPERIENCE_BOTTLE, inventory.getItem(3).getType());
-            assertEquals(manager.getConfiguration().messages().get("gui.daily-bar-name", "%points%", 0, "%max%", 10),
+            assertEquals(manager.getConfiguration().messages().get("gui.daily-bar-name", Arg.text("points", 0), Arg.text("max", 10)),
                 inventory.getItem(3).getItemMeta().getDisplayName());
             assertEquals(Material.NETHER_STAR, inventory.getItem(4).getType());
             assertEquals(Material.EXPERIENCE_BOTTLE, inventory.getItem(5).getType());
@@ -945,10 +947,10 @@ class ActivityGuiTest {
             assertEquals(message("gui.reroll-lore-locked"), rerollLore());
             permissions.setPermission("activity.reroll", true);
             data().record(2, activity("a", 1, 1, 0), 50, 10, List.of());
-            assertEquals(manager.getConfiguration().messages().get("gui.reroll-lore-too-late", "%points%", 1),
+            assertEquals(manager.getConfiguration().messages().message("gui.reroll-lore-too-late", Arg.text("points", 1)).plain(),
                 rerollLore());
             data().reset(manager.getConfiguration().currentKeys().week(), manager.getConfiguration().currentKeys().day());
-            assertEquals(manager.getConfiguration().messages().get("gui.reroll-lore-left", "%left%", 1, "%max%", 1),
+            assertEquals(manager.getConfiguration().messages().message("gui.reroll-lore-left", Arg.text("left", 1), Arg.text("max", 1)).plain(),
                 rerollLore());
         }
 
@@ -957,19 +959,19 @@ class ActivityGuiTest {
             open();
             TestManagers.rerollsPerDay(manager, 0);
             click(4);
-            assertEquals(message("reroll-disabled"), player.nextMessage());
+            assertEquals(message("reroll-disabled"), Lines.plain(player.nextMessage()));
             TestManagers.rerollsPerDay(manager, 1);
             permissions.setPermission("activity.reroll", false);
             click(4);
-            assertEquals(message("reroll-locked"), player.nextMessage());
+            assertEquals(message("reroll-locked"), Lines.plain(player.nextMessage()));
             permissions.setPermission("activity.reroll", true);
             set(net.tfminecraft.activitytf.store.PlayerStore.class, manager.getStore(), "loaded", false);
             click(4);
-            assertEquals(message("reroll-failed"), player.nextMessage());
+            assertEquals(message("reroll-failed"), Lines.plain(player.nextMessage()));
             TestManagers.storeLoaded(manager);
             data().record(2, activity("a", 1, 1, 0), 50, 10, List.of());
             click(4);
-            assertEquals(manager.getConfiguration().messages().get("reroll-too-late", "%points%", 1), player.nextMessage());
+            assertEquals(message("reroll-too-late"), Lines.plain(player.nextMessage()));
             assertEquals(0, data().rerolls());
         }
 
@@ -982,15 +984,15 @@ class ActivityGuiTest {
             click(10);
             click(4);
 
-            assertEquals(message("reroll-done"), player.nextMessage());
+            assertEquals(message("reroll-done"), Lines.plain(player.nextMessage()));
             assertEquals(1, data().rerolls());
             assertTrue(data().revealed().isEmpty());
             assertEquals(Material.GRAY_DYE, inventory.getItem(10).getType());
-            assertEquals(manager.getConfiguration().messages().get("gui.reroll-lore-left", "%left%", 0, "%max%", 1),
+            assertEquals(manager.getConfiguration().messages().get("gui.reroll-lore-left", Arg.text("left", 0), Arg.text("max", 1)),
                 inventory.getItem(4).getItemMeta().getLore().get(0));
 
             click(4);
-            assertEquals(message("reroll-none-left"), player.nextMessage());
+            assertEquals(message("reroll-none-left"), Lines.plain(player.nextMessage()));
             assertEquals(1, data().rerolls());
         }
 
@@ -1007,11 +1009,12 @@ class ActivityGuiTest {
             assertEquals(20, data().claimedPoints());
             assertTrue(player.getInventory().contains(Material.DIAMOND, 2));
             assertTrue(player.getInventory().contains(Material.IRON_INGOT, 3));
-            assertTrue(inventory.getItem(5).getItemMeta().getLore().contains(message("gui.bar-lore-none")));
-            assertNotNull(player.nextMessage());
-            assertNotNull(player.nextMessage());
+            assertTrue(inventory.getItem(5).getItemMeta().getLore().stream().map(Lines::plain).toList()
+                .contains(message("gui.bar-lore-none")));
+            assertNotNull(Lines.plain(player.nextMessage()));
+            assertNotNull(Lines.plain(player.nextMessage()));
             click(5);
-            assertNull(player.nextMessage());
+            assertNull(Lines.plain(player.nextMessage()));
             assertEquals(2, player.getInventory().all(Material.DIAMOND).values().stream()
                 .mapToInt(ItemStack::getAmount).sum());
         }
@@ -1023,7 +1026,7 @@ class ActivityGuiTest {
             click(5);
             assertEquals(before, inventory.getItem(5));
             assertEquals(0, data().claimedPoints());
-            assertNull(player.nextMessage());
+            assertNull(Lines.plain(player.nextMessage()));
         }
 
         @Test

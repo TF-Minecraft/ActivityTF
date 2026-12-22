@@ -1,5 +1,6 @@
 package net.tfminecraft.activitytf.managers;
 
+import net.tfminecraft.activitytf.testsupport.Lines;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -48,7 +49,7 @@ class ReferralManagerTest {
     private static List<String> said(PlayerMock player) {
         List<String> lines = new ArrayList<>();
         for (String line = player.nextMessage(); line != null; line = player.nextMessage()) {
-            lines.add(line);
+            lines.add(Lines.plain(line));
         }
         return lines;
     }
@@ -172,9 +173,9 @@ class ReferralManagerTest {
         said(invitee);
         said(inviter);
         referrals.onJoin(invitee);
-        assertTrue(said(invitee).stream().anyMatch(line -> line.contains("REFERRAL REWARD READY")));
+        assertTrue(said(invitee).stream().anyMatch(line -> line.contains("Referral Reward Ready")));
         referrals.onJoin(inviter);
-        assertTrue(said(inviter).stream().anyMatch(line -> line.contains("REFERRAL REWARD READY")));
+        assertTrue(said(inviter).stream().anyMatch(line -> line.contains("Referral Reward Ready")));
 
         data(invitee).claimed().add(1);
         data(invitee).inviterClaimed().add(1);

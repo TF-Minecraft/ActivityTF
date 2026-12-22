@@ -1,252 +1,293 @@
-points-earned: "&a+%points% &f%activity% &7(&a%total%&7/%max%)"
-first-points-today: "&7Your daily tasks fill your weekly bar for free rewards, up to &f%max%&7 points a day. Open &e/activity &7to see them."
-# Sent once, when today's points reach bar.daily-max. The day resets at midnight, server time; %zone% is the server's zone.
-daily-max-reached: "&a&lDaily tasks done! &7You've earned today's &f%max%&7 points. Tasks still tick off, but they give points again after the daily reset (&f00:00 %zone%&7). Come back tomorrow for more."
+# Every text ActivityTF shows. plugins/activity/messages.yml only holds what a server changes.
+# A text can also be a section with type, theme, text, channel, sound and prefix. Set a text to "" to stop showing it.
+# Colours, types and the tags below come from plugins/TLibs/message-style.yml, the activity theme from message-themes.yml.
+# Task names and descriptions, pool names and reward names are in config.yml and referral.yml.
+
+# {activity} is the task's name, or points-granted-source for points handed out by staff
+points-earned: { type: reward, text: "<accent>+{points}</accent> <val>{activity}</val> <text>(<val>{total}</val>/<val>{max}</val>)" }
+first-points-today: "Your daily tasks fill your weekly bar for free rewards, up to <val>{max}</val> points a day. Open <accent>/activity</accent> to see them."
+# Sent once, when today's points reach bar.daily-max. The day resets at midnight, server time; {zone} is the server's zone.
+daily-max-reached: { type: success, text: "<bold>Daily tasks done!</bold> <text>You've earned today's <val>{max}</val> points. Tasks still tick off, but they give points again after the daily reset (<val>00:00 {zone}</val>). Come back tomorrow for more." }
 points-granted-source: "Bonus"
-reward-ready: "&a&lREWARD READY! &7Open &f/activity &7to claim."
-reward-claimed: "&a&lCLAIMED &7You received %reward%&7."
-reward-failed: "&cYour rewards could not be handed over - tell an admin."
-daily-reward-claimed: "&a&lDAILY REWARD &7You received %reward%&7."
-reward-unconfigured: "&cRewards are not configured - tell an admin."
-reroll-done: "&aYour daily tasks have been rerolled - the ones you had not started were swapped, every point stays."
-reroll-too-late: "&cNothing to reroll - only tasks you have not started are redrawn, and only while your daily tasks have paid &f%points%&c or fewer points."
-reroll-none-left: "&cYou have already used your reroll today."
-reroll-disabled: "&cRerolling daily tasks is turned off."
-reroll-failed: "&cYour reroll could not be saved - tell an admin."
-reroll-locked: "&7Rerolling daily tasks is an #823FFF&l[#8939EE&lA#9033DD&ls#972DCC&lc#9E27BB&le#A620AB&ln#AD1A9A&ld#B41489&le#BB0E78&ld#C20867&l]&7 perk - get it at &fpatreon.com/c/tfmcrp"
+reward-ready: { type: reward, text: "<bold>Reward Ready!</bold> <text>Open <accent>/activity</accent> to claim." }
+reward-claimed: { type: reward, text: "<bold>Claimed</bold> <text>You received <val>{reward}</val>." }
+# These two stay type info: an error is not repeated within half a second, and each one stands for its own failed reward.
+reward-failed: "<error>Your rewards could not be handed over. Please make a ticket."
+reward-unconfigured: "<error>Rewards are not configured. Please make a ticket."
+daily-reward-claimed: { type: reward, text: "<bold>Daily Reward</bold> <text>You received <val>{reward}</val>." }
+
+# Answers to the reroll button. They stay in chat because the menu covers the action bar.
+reroll-done: { type: success, text: "Your daily tasks have been rerolled." }
+# {points} also works here: the points daily tasks may have paid before a reroll is refused
+reroll-too-late: { type: error, sound: none, text: "Nothing to reroll. Only tasks you have not started yet are swapped." }
+reroll-none-left: { type: error, sound: none, text: "You have already used your reroll today." }
+reroll-disabled: { type: error, sound: none, text: "Rerolling daily tasks is turned off." }
+reroll-failed: { type: error, sound: none, text: "Your reroll could not be saved. Please make a ticket." }
+reroll-locked: "Rerolling daily tasks is an <rank-ascended>[Ascended]</rank-ascended> perk. Get it at <accent>patreon.com/c/tfmcrp</accent>"
+
+# The /activity menu
 gui:
-  bar-name: "#e6ca40&lWeekly Activity&e: #50d990%points%&7/&f%max%"
-  daily-bar-name: "#e6ca40&lDaily Activity&e: #50d990%points%&7/&f%max%"
-  daily-bar-lore: "&7Up to &f%max%&7 points a day count toward your weekly bar."
-  daily-bar-lore-full: "&aToday's points are full. &7New points from &f00:00 %zone%&7."
-  bar-lore-reward: "#d97b66Next reward&e: %reward% #b8906eat &6%points% #b8906epoints"
-  bar-lore-next-options: "#d97b66Next reward at&e: &6%points% #b8906epoints"
-  bar-lore-none: "&7No more rewards this week"
-  reward-preview-one: "&7One random reward from:"
-  reward-preview-many: "&7%count% random rewards, each from:"
-  reward-preview-more: "&7+%count% other possible rewards"
-  reward-preview-unavailable: "&8Reward preview unavailable"
+  title: "Weekly Activity"
+  bar-name: { theme: activity, text: "<bold>Weekly Activity</bold><yellow>: </yellow><points>{points}</points><gray>/</gray><white>{max}" }
+  daily-bar-name: { theme: activity, text: "<bold>Daily Activity</bold><yellow>: </yellow><points>{points}</points><gray>/</gray><white>{max}" }
+  daily-bar-lore: "Up to <val>{max}</val> points a day count toward your weekly bar."
+  daily-bar-lore-full: "<success>Today's points are full.</success> New points from <val>00:00 {zone}</val>."
+  bar-lore-reward: "Next reward: <val>{reward}</val> at <val>{points}</val> points"
+  bar-lore-next-options: "Next reward at: <val>{points}</val> points"
+  bar-lore-none: "No more rewards this week"
+  reward-preview-one: "One random reward from:"
+  reward-preview-many: "<val>{count}</val> random rewards, each from:"
+  reward-preview-more: "+<val>{count}</val> other possible rewards"
+  reward-preview-unavailable: "<muted>Reward preview unavailable"
+  # A reward with no name of its own in config.yml or referral.yml
+  reward-other: "Other reward"
   # Shown under a reward list when a line joins the same reward in several sizes ("x20-80").
   reward-preview-ranges:
-    - "&8&oA range is the same reward in several"
-    - "&8&osizes - each draw pays one of them."
-  bar-lore-later: "#d97b66Later this week&e:"
-  bar-lore-later-line: "&6%points% #b8906epts&8: &f%reward%"
-  bar-lore-later-many: "&f%count%x %reward%"
-  bar-lore-later-random: "&7a random reward"
-  reward-click: "#6b9c68[#fafa16Click to claim %count% reward(s)#6b9c68]"
-  activity-lore-progress: "#af97bdProgress&e: %bar%"
-  activity-lore-today: "#d97b66Today&e: &6%today%"
-  activity-lore-today-capped: "#d97b66Today&e: &6%today%&7/&f%cap%"
-  activity-lore-done-unpaid: "&eDone, but today's points were already full"
-  activity-lore-day-full: "&8Today's points are full - no points until the reset"
-  hidden-task-name: "#c9c14fClick to reveal"
-  reroll-name: "#c26ef0&lReroll Daily Tasks"
-  reroll-lore-left: "#d97b66Rerolls left today&e: &6%left%&7/&f%max%"
-  reroll-lore-too-late: "&8Too late to reroll - your daily tasks have paid more than &f%points%&8 points"
-  reroll-lore-locked: "#823FFF&l[#8939EE&lA#9033DD&ls#972DCC&lc#9E27BB&le#A620AB&ln#AD1A9A&ld#B41489&le#BB0E78&ld#C20867&l]&7 perk - click to find out more"
-  reroll-lore-disabled: "&8Rerolling is turned off"
+    - "<muted>A range is the same reward in several"
+    - "<muted>sizes. Each draw pays one of them."
+  bar-lore-later: "Later this week:"
+  bar-lore-later-line: "<val>{points}</val> pts: <val>{reward}</val>"
+  bar-lore-later-many: "<val>{count}x {reward}"
+  bar-lore-later-random: "a random reward"
+  reward-click: "<hint>Click to claim {count} reward(s)"
+  activity-lore-progress: "Progress: {bar}"
+  activity-lore-today: "Today: <val>{today}</val>"
+  activity-lore-today-capped: "Today: <val>{today}</val>/<val>{cap}</val>"
+  activity-lore-done-unpaid: "<warning>Done, but today's points were already full"
+  activity-lore-day-full: "<muted>Today's points are full. No points until the reset"
+  hidden-task-name: "<hint>Click to reveal"
+  reroll-name: "#C26EF0<bold>Reroll Daily Tasks"
+  reroll-lore-left: "Rerolls left today: <val>{left}</val>/<val>{max}</val>"
+  # {points} also works here, as in reroll-too-late
+  reroll-lore-too-late: "<muted>Too far into the day to reroll"
+  reroll-lore-locked: "<rank-ascended>[Ascended]</rank-ascended> perk. <hint>Click to find out more"
+  reroll-lore-disabled: "<muted>Rerolling is turned off"
   filler-name: "&8 "
-  referral-name: "#e6ca40&lReferrals"
-  referral-lore: "&7Who invited you, and the players you invited"
+  referral-name: "<header>Referrals"
+  referral-lore: "Who invited you, and the players you invited"
+
+# What %activity_done_<task>% shows on scoreboards and in other plugins
 placeholder: { done: "&a✔", not-done: "&c✘" }
+
+# Staff commands. no-permission and players-only are also shown to players, by /referral too.
 admin:
-  usage: "&eUsage: /activity <reload|rewards [apply]|check <player>|reset <player>|givereroll <player>|add <player> <activity> <count> [--force]>"
-  usage-addpoints: "&eUsage: /activity addpoints <player> <points>"
-  no-permission: "&cNo permission."
-  players-only: "&cPlayers only."
-  reloaded: "&aactivity reloaded."
-  rewards-locked: "&eWeekly rewards are locked for the week of &f%week%&e."
-  rewards-in-sync: "&aconfig.yml has the same rewards - nothing is waiting for the reset."
-  rewards-pending: "&econfig.yml has different rewards: they apply at the weekly reset (&f%reset%&e). Use &f/activity rewards apply&e to use them now."
-  rewards-applied: "&aconfig.yml's rewards now apply to the week of &f%week%&a."
-  rewards-apply-failed: "&cCould not save reward-lock.yml - this week keeps its locked rewards. See the console."
-  unknown-player: "&cUnknown player: %player%"
-  unknown-activity: "&cUnknown activity: %activity%"
-  invalid-number: "&cNot a number: %value%"
-  out-of-range: "&cCount must be between 1 and %max%."
-  reset-done: "&aReset weekly activity of %player%."
-  add-done: "&aAdded %count% to %activity% for %player%."
-  add-done-points: "&aAdded %count% to %activity% for %player%: &f%points%&a points."
-  add-not-a-task: "&cAdded nothing: %activity% is not one of %player%'s revealed tasks today. Use --force to credit it anyway."
-  add-held: "&eHeld %count% %activity% for %player%: it counts once they reveal that task today."
-  add-capped-activity: "&eAdded %count% to %activity% for %player%, but no points: %activity% has already given all it can today."
-  add-capped-daily: "&eAdded %count% to %activity% for %player%, but no points: %player% has already earned today's maximum."
-  add-capped-vote-share: "&eAdded %count% to %activity% for %player%, but no points: %player% has used today's non-vote share - voting can still add the rest."
-  add-capped-weekly: "&eAdded %count% to %activity% for %player%, but no points: %player%'s weekly bar is already full."
-  add-clamped-weekly: "&eAdded %count% to %activity% for %player%, but only &f%points%&e points fit: %player%'s weekly bar hit its maximum of %max%."
-  addpoints-done: "&aAdded &f%points%&a points to %player%."
-  addpoints-clamped: "&eAdded &f%points%&e of %requested% points to %player% (weekly max %max% reached)."
-  addpoints-invalid: "&cPoints must be a whole number above 0: %value%"
-  reroll-given: "&aGave %player% a reroll back: used today went from %before% to %after%."
-  reroll-none-used: "&e%player% has used no rerolls today - there is nothing to give back."
-  check-no-data: "&e%player% has no activity data."
-  check-header: "&e%player%&7's activity:"
-  check-points: "&7 Weekly: &f%points%&7/&f%max%&7 points, &f%claimed%&7 already claimed"
-  check-daily: "&7 Today: &f%points%&7/&f%max%&7 points"
-  check-rerolls: "&7 Rerolls used today: &f%used%&7/&f%max%"
-  check-daily-reward-claimed: "&7 Daily reward: &aclaimed today"
-  check-daily-reward-unclaimed: "&7 Daily reward: &fnot claimed today"
-  check-keys: "&7 Week &f%week%&7, day &f%day%"
-  check-stale: "&e Stale: &7stored week &f%week%&7, day &f%day%&7 is not the current one - everything here is shown as it will be after their next login."
-  check-no-tasks: "&7 No tasks drawn yet today."
-  check-task-revealed: "&7 %slot%. &a%activity%&7 - revealed, count &f%count%&7, that count is worth &f%points%&7 points before any cap"
-  check-task-hidden: "&7 %slot%. &8%activity%&7 - hidden"
+  usage: { type: usage, text: "Usage: <accent>/activity <reload|rewards [apply]|check <player>|reset <player>|givereroll <player>|add <player> <activity> <count> [--force]></accent>" }
+  usage-addpoints: { type: usage, text: "Usage: <accent>/activity addpoints <player> <points></accent>" }
+  no-permission: { type: error, sound: none, text: "You don't have permission to do that." }
+  players-only: { type: error, sound: none, text: "Only players can use this command." }
+  reloaded: { type: staff, text: "Settings reloaded." }
+  # Follows a reload when a message file could not be read or used in full
+  message-problems: { type: staff, text: "<warning>The message files have <val>{count}</val> problem(s), so some texts may not show as written. See the console.</warning>" }
+  rewards-locked: { type: staff, text: "Weekly rewards are locked for the week of <val>{week}</val>." }
+  rewards-in-sync: { type: staff, text: "config.yml has the same rewards. Nothing is waiting for the reset." }
+  rewards-pending: { type: staff, text: "<warning>config.yml has different rewards.</warning> They apply at the weekly reset (<val>{reset}</val>). Use <accent>/activity rewards apply</accent> to use them now." }
+  rewards-applied: { type: staff, text: "config.yml's rewards now apply to the week of <val>{week}</val>." }
+  rewards-apply-failed: { type: error, sound: none, text: "Could not save reward-lock.yml, so this week keeps its locked rewards. See the console." }
+  unknown-player: { type: error, sound: none, text: "Unknown player: <accent>{player}</accent>" }
+  unknown-activity: { type: error, sound: none, text: "Unknown activity: <val>{activity}</val>" }
+  invalid-number: { type: error, sound: none, text: "Not a number: <val>{value}</val>" }
+  out-of-range: { type: error, sound: none, text: "Count must be between <val>1</val> and <val>{max}</val>." }
+  reset-done: { type: staff, text: "Reset weekly activity of <accent>{player}</accent>." }
+  add-done: { type: staff, text: "Added <val>{count}</val> to <val>{activity}</val> for <accent>{player}</accent>." }
+  add-done-points: { type: staff, text: "Added <val>{count}</val> to <val>{activity}</val> for <accent>{player}</accent>: <val>{points}</val> points." }
+  add-not-a-task: { type: error, sound: none, text: "Added nothing: <val>{activity}</val> is not one of <accent>{player}</accent>'s revealed tasks today. Use <accent>--force</accent> to credit it anyway." }
+  add-held: { type: warning, text: "Held <val>{count}</val> <val>{activity}</val> for <accent>{player}</accent>: it counts once they reveal that task today." }
+  add-capped-activity: { type: warning, text: "Added <val>{count}</val> to <val>{activity}</val> for <accent>{player}</accent>, but no points: <val>{activity}</val> has already given all it can today." }
+  add-capped-daily: { type: warning, text: "Added <val>{count}</val> to <val>{activity}</val> for <accent>{player}</accent>, but no points: they have already earned today's maximum." }
+  add-capped-vote-share: { type: warning, text: "Added <val>{count}</val> to <val>{activity}</val> for <accent>{player}</accent>, but no points: they have used today's non-vote share. Voting can still add the rest." }
+  add-capped-weekly: { type: warning, text: "Added <val>{count}</val> to <val>{activity}</val> for <accent>{player}</accent>, but no points: their weekly bar is already full." }
+  add-clamped-weekly: { type: warning, text: "Added <val>{count}</val> to <val>{activity}</val> for <accent>{player}</accent>, but only <val>{points}</val> points fit: their weekly bar hit its maximum of <val>{max}</val>." }
+  addpoints-done: { type: staff, text: "Added <val>{points}</val> points to <accent>{player}</accent>." }
+  addpoints-clamped: { type: warning, text: "Added <val>{points}</val> of <val>{requested}</val> points to <accent>{player}</accent> (weekly max <val>{max}</val> reached)." }
+  addpoints-invalid: { type: error, sound: none, text: "Points must be a whole number above 0: <val>{value}</val>" }
+  reroll-given: { type: staff, text: "Gave <accent>{player}</accent> a reroll back: used today went from <val>{before}</val> to <val>{after}</val>." }
+  reroll-none-used: { type: warning, text: "<accent>{player}</accent> has used no rerolls today, so there is nothing to give back." }
+
+  # /activity check <player>
+  check-no-data: { type: warning, text: "<accent>{player}</accent> has no activity data." }
+  check-header: { type: list, text: "<header>{player}'s activity:" }
+  check-points: { type: list, text: "<bullet>Weekly: <val>{points}</val>/<val>{max}</val> points, <val>{claimed}</val> already claimed" }
+  check-daily: { type: list, text: "<bullet>Today: <val>{points}</val>/<val>{max}</val> points" }
+  check-rerolls: { type: list, text: "<bullet>Rerolls used today: <val>{used}</val>/<val>{max}</val>" }
+  check-daily-reward-claimed: { type: list, text: "<bullet>Daily reward: <success>claimed today" }
+  check-daily-reward-unclaimed: { type: list, text: "<bullet>Daily reward: <val>not claimed today" }
+  check-keys: { type: list, text: "<bullet>Week <val>{week}</val>, day <val>{day}</val>" }
+  check-stale: { type: list, text: "<bullet><warning>Stale:</warning> stored week <val>{week}</val>, day <val>{day}</val> is not the current one. Everything here is shown as it will be after their next login." }
+  check-no-tasks: { type: list, text: "<bullet>No tasks drawn yet today." }
+  check-task-revealed: { type: list, text: "<bullet>{slot}. <success>{activity}</success> - revealed, count <val>{count}</val>, that count is worth <val>{points}</val> points before any cap" }
+  check-task-hidden: { type: list, text: "<bullet>{slot}. <muted>{activity}</muted> - hidden" }
+
 referral:
-  usage: "&eUsage: /referral &7(opens the menu)&e, /referral invitedby <name>"
-  usage-admin: "&eStaff: /referral help &7lists the staff commands."
-  reward-ready: "&a&lREFERRAL REWARD READY! &7Open &f/referral &7to claim."
-  claimed: "&a&lREFERRAL &7You received %reward%&7."
-  linked-inviter: "&a&lREFERRAL &f%name% &7says you invited them. Their playtime now earns you rewards in &f/referral&7."
-  type-name-chat: "&e» Click here, then type the name of the player who invited you."
+  usage: { type: usage, text: "Usage: <accent>/referral</accent> (opens the menu), <accent>/referral invitedby <name></accent>" }
+  # Follows the usage for staff, and answers a staff command that was typed wrong
+  usage-admin: { type: usage, text: "Staff: <accent>/referral help</accent> lists the staff commands." }
+  reward-ready: { type: reward, text: "<bold>Referral Reward Ready!</bold> <text>Open <accent>/referral</accent> to claim." }
+  claimed: { type: reward, text: "<bold>Referral</bold> <text>You received <val>{reward}</val>." }
+  linked-inviter: { type: success, text: "<bold>Referral</bold> <text><accent>{name}</accent> says you invited them. Their playtime now earns you rewards in <accent>/referral</accent>." }
+  # The whole line is clickable and types the command for the player. The plugin adds the click itself.
+  type-name-chat: "<hint>» Click here</hint>, then type the name of the player who invited you."
+
+  # The answer to picking an inviter, in chat after the click or command. Some are also the lore of the inviter button.
   link:
-    linked: "&a&lREFERRAL &7You are now linked to &f%name%&7. Rewards unlock as you play - see &f/referral&7."
-    disabled: "&cReferrals are turned off right now."
-    failed: "&cThe link could not be saved - tell an admin."
-    already-linked: "&cYour account is already linked - a link can't be changed."
-    self: "&cYou can't invite yourself."
-    unknown: "&cNobody called &f%name% &chas played this season."
-    closed: "&cLinking is only open in the first days of the season, or in an account's first week."
-    same-ip: "&cThat account has played from the same connection as yours, so it can't be your inviter."
-    loop: "&cYou invited that player, so they can't have invited you."
-    inviter-full: "&cThat player has invited as many players as a season allows."
-    inviter-busy: "&cThat player has been picked by several new players today - try again tomorrow."
+    linked: { type: success, text: "<bold>Referral</bold> <text>You are now linked to <accent>{name}</accent>. Rewards unlock as you play. See <accent>/referral</accent>." }
+    disabled: { type: error, sound: none, text: "Referrals are turned off right now." }
+    failed: { type: error, sound: none, text: "The link could not be saved. Please make a ticket." }
+    already-linked: { type: error, sound: none, text: "Your account is already linked. A link can't be changed." }
+    self: { type: error, sound: none, text: "You can't invite yourself." }
+    unknown: { type: error, sound: none, text: "Nobody called <accent>{name}</accent> has played this season." }
+    closed: { type: error, sound: none, text: "Linking is only open in the first days of the season, or in an account's first week." }
+    same-ip: { type: error, sound: none, text: "That account has played from the same connection as yours, so it can't be your inviter." }
+    loop: { type: error, sound: none, text: "That player is further down your referral line: you invited them, or someone you invited did. They can't be your inviter." }
+    inviter-full: { type: error, sound: none, text: "That player has invited as many players as a season allows." }
+    inviter-busy: { type: error, sound: none, text: "That player has been picked by several new players today. Try again tomorrow." }
+
+  # Refused claims. They stay in chat because the menu covers the action bar.
   claim:
-    disabled: "&cReferrals are turned off right now."
-    failed: "&cThat reward could not be handed over - tell an admin."
-    not-linked: "&cPick who invited you first - your rewards unlock once you are linked."
-    not-yours: "&cThat player is not one you invited."
-    no-reward: "&cThere is no reward there this act."
-    already-claimed: "&7Already claimed."
-    locked: "&cNot played long enough for that one yet."
-    too-few: "&cNot enough of the players you invited have reached the last milestone for that one yet."
-    held: "&cYour referral rewards are on hold for now. Ask staff."
-    invitee-held: "&cThat player's referral rewards are on hold for now, so yours for them are too. Ask staff."
-    wrong-world: "&cPlay a character first - rewards go to the character you are playing."
-    same-ip: "&cThese accounts have played from the same connection, so their referral rewards are held. Ask staff."
-    unconfigured: "&cThat reward is not set up - tell an admin."
-    nothing: "&7Nothing to claim for that player yet."
+    disabled: { type: error, sound: none, text: "Referrals are turned off right now." }
+    failed: { type: error, sound: none, text: "That reward could not be handed over. Please make a ticket." }
+    not-linked: { type: error, sound: none, text: "Pick who invited you first. Your rewards unlock once you are linked." }
+    not-yours: { type: error, sound: none, text: "That player is not one you invited." }
+    no-reward: { type: error, sound: none, text: "There is no reward there this act." }
+    already-claimed: "Already claimed."
+    locked: { type: error, sound: none, text: "Not played long enough for that one yet." }
+    too-few: { type: error, sound: none, text: "Not enough of the players you invited have reached the last milestone for that one yet." }
+    held: { type: error, sound: none, text: "Your referral rewards are on hold for now. Ask staff." }
+    invitee-held: { type: error, sound: none, text: "That player's referral rewards are on hold for now, so yours for them are too. Ask staff." }
+    wrong-world: { type: error, sound: none, text: "Play a character first. Rewards go to the character you are playing." }
+    same-ip: { type: error, sound: none, text: "These accounts have played from the same connection, so their referral rewards are held. Ask staff." }
+    unconfigured: { type: error, sound: none, text: "That reward is not set up. Please make a ticket." }
+    nothing: "Nothing to claim for that player yet."
+
+  # Staff commands (activity.referral.admin)
   admin:
-    unknown: "&cNobody called &f%name% &chas played this season."
-    info: "&e%name%&7: &f%hours%h &7(%minutes% min) counted, invited by &f%inviter%&7, claimed &f%claimed%&7, inviter claimed &f%inviter-claimed%&7, invited: &f%invited%&7, rare track: &f%completed% &7(&f%counted%&7), rare claimed: &f%rare%&7, counted for: &f%counted-for%&7, flags: &f%flags%"
+    unknown: { type: error, sound: none, text: "Nobody called <accent>{name}</accent> has played this season." }
+    info: { type: list, text: "<accent>{name}</accent>: <val>{hours}h</val> ({minutes} min) counted, invited by <accent>{inviter}</accent>, claimed <val>{claimed}</val>, inviter claimed <val>{inviter-claimed}</val>, invited: <val>{invited}</val>, rare track: <val>{completed}</val> (<val>{counted}</val>), rare claimed: <val>{rare}</val>, counted for: <accent>{counted-for}</accent>, flags: <val>{flags}</val>" }
+    # The parts of {invited} and {flags} above
+    info-invited: "{name} ({hours}h, claimed {claimed})"
+    info-flag-held: "held"
+    info-flag-rare-excluded: "rare-excluded"
     help:
-      - "&e/referral info <player> &7- links, playtime, claims and flags"
-      - "&e/referral link <player> <inviter> &7- set or fix a link (no window, connection or limit checks)"
-      - "&e/referral unlink <player> &7- remove a link"
-      - "&e/referral addtime <player> <minutes> &7- add (or with -, take) counted playtime"
-      - "&e/referral settime <player> <minutes> &7- set counted playtime"
-      - "&e/referral unclaim <player> <hours|all> <new|inviter|both> &7- make milestones claimable again"
-      - "&e/referral markclaimed <player> <hours|all> <new|inviter|both> &7- mark milestones claimed without paying"
-      - "&7   new = the player's own claim, inviter = their inviter's claim for them"
-      - "&e/referral rare unclaim|markclaimed <inviter> <players|all> &7- the same for rare-track steps"
-      - "&e/referral rare exclude|include <player> &7- stop or restart them counting on any rare track"
-      - "&e/referral hold|release <player> &7- freeze their claims and their inviter's claims for them"
-      - "&e/referral allowip <player> <player> &7- toggle the same-connection exception for one pair"
-    linked: "&aLinked %name% to %inviter%."
-    already-linked: "&e%name% is already linked to %inviter%."
-    link-self: "&cAn account can't invite itself."
-    link-loop: "&c%name% invited %inviter% (or someone above them), so that would be a loop."
-    link-failed: "&cThe link could not be saved - check the console."
-    unclaimed: "&a%name%: &f%count% &aclaim(s) removed (%which%, %side%) - claimable again."
-    marked: "&a%name%: &f%count% &amilestone claim(s) marked (%which%, %side%) without paying."
-    no-milestone: "&cThere is no %which% milestone in the act in use."
-    rare-unclaimed: "&a%name%: &f%count% &arare-track step(s) and ties removed (%which%)."
-    rare-marked: "&a%name%: &f%count% &arare-track step(s) marked (%which%) without paying."
-    no-rare-step: "&cThere is no rare-track step for %which% players in the act in use."
-    rare-excluded: "&a%name% no longer counts on any rare track."
-    rare-included: "&a%name% counts on rare tracks again."
-    held: "&a%name% is on hold: no referral claims by or for them until released."
-    released: "&a%name% is released - their referral claims work again."
-    unchanged: "&e%name% was already like that - nothing changed."
-    save-failed: "&cThat change could not be saved, so it was undone - check the console."
-    unlinked: "&aUnlinked %name% - they can pick who invited them again."
-    not-linked: "&e%name% is not linked."
-    time-added: "&a%name% now has &f%minutes%&a counted minutes."
-    ip-pair-on: "&a%name% and %other% may now link and claim with each other despite a shared connection."
-    ip-pair-off: "&e%name% and %other% are held to the same-connection check again."
+      type: list
+      text:
+        - "<bullet><accent>/referral info <player></accent> - links, playtime, claims and flags"
+        - "<bullet><accent>/referral link <player> <inviter></accent> - set or fix a link (no window, connection or limit checks)"
+        - "<bullet><accent>/referral unlink <player></accent> - remove a link"
+        - "<bullet><accent>/referral addtime <player> <minutes></accent> - add (or with -, take) counted playtime"
+        - "<bullet><accent>/referral settime <player> <minutes></accent> - set counted playtime"
+        - "<bullet><accent>/referral unclaim <player> <hours|all> <new|inviter|both></accent> - make milestones claimable again"
+        - "<bullet><accent>/referral markclaimed <player> <hours|all> <new|inviter|both></accent> - mark milestones claimed without paying"
+        - "   new = the player's own claim, inviter = their inviter's claim for them"
+        - "<bullet><accent>/referral rare unclaim|markclaimed <inviter> <players|all></accent> - the same for rare-track steps"
+        - "<bullet><accent>/referral rare exclude|include <player></accent> - stop or restart them counting on any rare track"
+        - "<bullet><accent>/referral hold|release <player></accent> - freeze their claims and their inviter's claims for them"
+        - "<bullet><accent>/referral allowip <player> <player></accent> - toggle the same-connection exception for one pair"
+    linked: { type: staff, text: "Linked <accent>{name}</accent> to <accent>{inviter}</accent>." }
+    already-linked: { type: warning, text: "<accent>{name}</accent> is already linked to <accent>{inviter}</accent>." }
+    link-self: { type: error, sound: none, text: "An account can't invite itself." }
+    link-loop: { type: error, sound: none, text: "<accent>{name}</accent> invited <accent>{inviter}</accent> (or someone above them), so that would be a loop." }
+    link-failed: { type: error, sound: none, text: "The link could not be saved. Check the console." }
+    unclaimed: { type: staff, text: "<accent>{name}</accent>: <val>{count}</val> claim(s) removed ({which}, {side}). They can be claimed again." }
+    marked: { type: staff, text: "<accent>{name}</accent>: <val>{count}</val> milestone claim(s) marked ({which}, {side}) without paying." }
+    no-milestone: { type: error, sound: none, text: "There is no <val>{which}</val> milestone in the act in use." }
+    rare-unclaimed: { type: staff, text: "<accent>{name}</accent>: <val>{count}</val> rare-track step(s) and ties removed ({which})." }
+    rare-marked: { type: staff, text: "<accent>{name}</accent>: <val>{count}</val> rare-track step(s) marked ({which}) without paying." }
+    no-rare-step: { type: error, sound: none, text: "There is no rare-track step for <val>{which}</val> players in the act in use." }
+    rare-excluded: { type: staff, text: "<accent>{name}</accent> no longer counts on any rare track." }
+    rare-included: { type: staff, text: "<accent>{name}</accent> counts on rare tracks again." }
+    held: { type: staff, text: "<accent>{name}</accent> is on hold: no referral claims by or for them until released." }
+    released: { type: staff, text: "<accent>{name}</accent> is released. Their referral claims work again." }
+    unchanged: { type: warning, text: "<accent>{name}</accent> was already like that. Nothing changed." }
+    save-failed: { type: error, sound: none, text: "That change could not be saved, so it was undone. Check the console." }
+    unlinked: { type: staff, text: "Unlinked <accent>{name}</accent>. They can pick who invited them again." }
+    not-linked: { type: warning, text: "<accent>{name}</accent> is not linked." }
+    time-added: { type: staff, text: "<accent>{name}</accent> now has <val>{minutes}</val> counted minutes." }
+    ip-pair-on: { type: staff, text: "<accent>{name}</accent> and <accent>{other}</accent> may now link and claim with each other despite a shared connection." }
+    ip-pair-off: { type: warning, text: "<accent>{name}</accent> and <accent>{other}</accent> are held to the same-connection check again." }
+
+  # The /referral menus
   gui:
-    title: "&8Referral"
-    who-invited: "#e6ca40&lWho invited you?"
-    who-invited-lore: "&7Click to pick the player who brought you here."
-    invited-by: "#e6ca40Invited by&e: &f%name%"
-    invited-by-lore: "&7Links can't be changed."
-    link-closed: "&7No inviter"
-    progress: "#d97b66Your progress&e: &6%played% &7/ &f%goal%"
-    progress-lore: "&7Counted playtime on this account. AFK time doesn't count."
-    progress-unlinked: "&7Your playtime counts already - pick who invited you to claim."
-    rules: "#e6ca40&lRules"
+    title: "Referral"
+    who-invited: "<header>Who invited you?"
+    who-invited-lore: "<hint>Click to pick the player who brought you here."
+    invited-by: "<accent>Invited by:</accent> <val>{name}"
+    invited-by-lore: "Links can't be changed."
+    link-closed: "No inviter"
+    progress: "<accent>Your progress:</accent> <val>{played}</val> / <val>{goal}"
+    progress-lore: "Counted playtime on this account. AFK time doesn't count."
+    progress-unlinked: "Your playtime counts already. Pick who invited you to claim."
+    rules: "<header>Rules"
     rules-lore:
-      - "&7Rewards unlock with the new player's playtime."
-      - "&7Playtime counts per account; you claim each"
-      - "&7reward on the character you are playing."
-      - "&7AFK time doesn't count (nothing done for &f%afk% &7min)."
-      - "&7One link per account, and it can't be changed."
-      - "&7Anyone can link in the season's first &f%open-days% &7days,"
-      - "&7after that only in an account's first &f%new-days% &7days."
-      - "&7Accounts on the same connection can't link,"
-      - "&7and two players can't invite each other."
-      - "&7Each reward is claimed once; what it holds"
-      - "&7depends on the act."
+      - "Rewards unlock with the new player's playtime."
+      - "Playtime counts per account; you claim each"
+      - "reward on the character you are playing."
+      - "AFK time doesn't count (nothing done for <val>{afk}</val> min)."
+      - "One link per account, and it can't be changed."
+      - "Anyone can link in the season's first <val>{open-days}</val> days,"
+      - "after that only in an account's first <val>{new-days}</val> days."
+      - "Accounts on the same connection can't link,"
+      - "and two players can't invite each other."
+      - "Each reward is claimed once; what it holds"
+      - "depends on the act."
     rules-lore-rare:
-      - "&7Every player you invite who reaches &f%hours%"
-      - "&7moves you one step along your rare track."
-    no-act: "&7No referral rewards are set up yet"
-    invited-header: "#e6ca40&lPlayers you invited &7(%count%)"
-    invited-header-lore: "&7Click a head to claim what their playtime unlocked."
-    back: "#e6ca40Weekly Activity"
-    previous: "&7Previous page"
-    next: "&7Next page"
-    milestones-previous: "&7Earlier milestones"
-    milestones-next: "&7Later milestones"
-    player-one: "%count% player"
-    player-many: "%count% players"
-    rare-track: "#c26ef0&lRare track&e: &6%count% &7counted"
+      - "Every player you invite who reaches <val>{hours}</val>"
+      - "moves you one step along your rare track."
+    no-act: "No referral rewards are set up yet"
+    invited-header: "<header>Players you invited</header> ({count})"
+    invited-header-lore: "Click a head to claim what their playtime unlocked."
+    back: "<accent>Weekly Activity"
+    previous: "<accent>Previous page"
+    next: "<accent>Next page"
+    milestones-previous: "<accent>Earlier milestones"
+    milestones-next: "<accent>Later milestones"
+    player-one: "{count} player"
+    player-many: "{count} players"
+    rare-track: "#C26EF0<bold>Rare track</bold><text>: <val>{count}</val> counted"
     rare-track-lore:
-      - "&7Every player you invited who reaches &f%hours%"
-      - "&7of counted playtime moves you one step along."
-      - "&7Each step is claimed once."
-    rare-next: "&7Next step&e: &f%players% &7- %reward%"
-    rare-all-claimed: "&aEvery rare reward claimed."
-    rare-open: "#6b9c68[#fafa16Click to open#6b9c68]"
-    rare-empty: "&7No rare track is set up"
-    rare-title: "&8Referral - rare track"
-    rare-nobody: "&8Nobody you invited has reached %hours% yet."
-    rare-reached: "&7Counted&e: &f%names%"
-    rare-step-claimed: "&a✔ %players% &7- %reward%"
-    rare-step-claimable: "&a&l%players% &a- %reward%"
-    rare-step-locked: "&7%players% - %reward%"
-    rare-status-locked: "&8Locked - &7%left% &8more need to reach %hours%"
-    contents: "&7Contains:"
-    milestone-none: "&8%hours%h - nothing for you here"
-    milestone-claimed: "&a✔ %hours%h &7- %reward%"
-    milestone-claimable: "&a&l%hours%h &a- %reward%"
-    milestone-locked: "&7%hours%h - %reward%"
-    status-claimed: "&aClaimed"
-    status-claim: "#6b9c68[#fafa16Click to claim#6b9c68]"
-    status-held: "&cOn hold - ask staff"
-    status-locked: "&8Locked - &7%left% &8more to play"
-    status-unlinked: "&8Locked - pick who invited you first"
-    invitee: "&f%name% &7- %played%"
-    invitee-claimable: "&f%name% &7- %played% &a[CLAIM %hours%h]"
-    invitee-played: "&7Counted playtime&e: &6%played%"
-    invitee-line-claimed: "&a✔ %hours%h &7%reward%"
-    invitee-line-claimable: "&e» %hours%h &f%reward% &a(claim)"
-    invitee-line-held: "&8» %hours%h &7%reward% &c(on hold)"
-    invitee-line-locked: "&8✖ %hours%h &7%reward% &8(%left% to go)"
-    invitee-rare-counts: "#c26ef0★ Counts for your rare track"
-    invitee-rare-pending: "&8★ Counts for your rare track at %hours%"
-    invitee-rare-not-counted: "&8★ Doesn't count for your rare track (shared connection, or counted for another inviter)"
-    invitee-rare-barred: "&8★ Doesn't count for your rare track for now (staff decision)"
-    invitee-held: "&cOn hold - ask staff"
-    invitee-click: "#6b9c68[#fafa16Click to claim#6b9c68]"
-    invitee-nothing: "&8Nothing to claim yet"
-    pick-title: "&8Who invited you?"
-    pick-player: "&f%name%"
-    pick-player-lore: "&7Click to pick this player."
-    pick-back: "&7Back"
-    type-name: "#e6ca40Type a name"
-    type-name-lore: "&7For a player who is not online."
-    confirm-title: "&8Confirm your inviter"
-    confirm: "&a&lYes, %name% invited me"
-    confirm-lore: "&cThis can't be changed later."
-    cancel: "&cCancel"
+      - "Every player you invited who reaches <val>{hours}</val>"
+      - "of counted playtime moves you one step along."
+      - "Each step is claimed once."
+    rare-next: "Next step: <val>{players}</val> - {reward}"
+    rare-all-claimed: "<success>Every rare reward claimed."
+    rare-open: "<hint>Click to open"
+    rare-empty: "No rare track is set up"
+    rare-title: "Referral - rare track"
+    rare-nobody: "<muted>Nobody you invited has reached {hours} yet."
+    rare-reached: "Counted: <val>{names}"
+    rare-step-claimed: "<success>✔ {players}</success> - {reward}"
+    rare-step-claimable: "<success><bold>{players}</bold> - {reward}"
+    rare-step-locked: "{players} - {reward}"
+    rare-status-locked: "<muted>Locked - <text>{left}</text> more need to reach {hours}"
+    contents: "Contains:"
+    milestone-none: "<muted>{hours}h - nothing for you here"
+    milestone-claimed: "<success>✔ {hours}h</success> - {reward}"
+    milestone-claimable: "<success><bold>{hours}h</bold> - {reward}"
+    milestone-locked: "{hours}h - {reward}"
+    status-claimed: "<success>Claimed"
+    status-claim: "<hint>Click to claim"
+    status-held: "<error>On hold. Ask staff"
+    status-locked: "<muted>Locked - <text>{left}</text> more to play"
+    status-unlinked: "<muted>Locked - pick who invited you first"
+    invitee: "<accent>{name}</accent> - {played}"
+    invitee-claimable: "<accent>{name}</accent> - {played} <hint>[Claim {hours}h]"
+    invitee-played: "Counted playtime: <val>{played}"
+    invitee-line-claimed: "<success>✔ {hours}h</success> {reward}"
+    invitee-line-claimable: "<hint>» {hours}h</hint> <val>{reward}</val> <hint>(claim)"
+    invitee-line-held: "<muted>» {hours}h</muted> {reward} <error>(on hold)"
+    invitee-line-locked: "<muted>✖ {hours}h</muted> {reward} <muted>({left} to go)"
+    invitee-rare-counts: "#C26EF0★ Counts for your rare track"
+    invitee-rare-pending: "<muted>★ Counts for your rare track at {hours}"
+    invitee-rare-not-counted: "<muted>★ Doesn't count for your rare track (shared connection, or counted for another inviter)"
+    invitee-rare-barred: "<muted>★ Doesn't count for your rare track for now (staff decision)"
+    invitee-held: "<error>On hold. Ask staff"
+    invitee-click: "<hint>Click to claim"
+    invitee-nothing: "<muted>Nothing to claim yet"
+    pick-title: "Who invited you?"
+    pick-player: "<accent>{name}"
+    pick-player-lore: "<hint>Click to pick this player."
+    pick-back: "<accent>Back"
+    type-name: "<accent>Type a name"
+    type-name-lore: "For a player who is not online."
+    confirm-title: "Confirm your inviter"
+    confirm: "<success><bold>Yes, {name} invited me"
+    confirm-lore: "<error>This can't be changed later."
+    cancel: "<error>Cancel"

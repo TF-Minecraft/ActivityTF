@@ -1,5 +1,8 @@
 package net.tfminecraft.activitytf.commands;
 
+import net.kyori.adventure.text.Component;
+import net.tfminecraft.activitytf.testsupport.Lines;
+import net.tfminecraft.tlibs.feedback.Arg;
 import org.bukkit.Material;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
@@ -35,6 +38,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
@@ -75,9 +79,8 @@ class ActivityCommandTest {
 
     @Test
     void theUsageStringsDocumentForce() {
-        String usage = YamlConfiguration
-            .loadConfiguration(new File("src/main/resources/messages.yml"))
-            .getString("admin.usage", "");
+        String usage = Lines.raw(YamlConfiguration
+            .loadConfiguration(new File("src/main/resources/messages.yml")), "admin.usage");
         assertTrue(usage.contains("--force"), usage);
 
         String pluginUsage = YamlConfiguration
@@ -269,18 +272,18 @@ class ActivityCommandTest {
         assertEquals("admin.unknown-activity", Outcome.UNKNOWN_ACTIVITY.messageKey());
 
         for (Outcome outcome : Outcome.values()) {
-            String value = messages.getString(outcome.messageKey());
+            String value = Lines.raw(messages, outcome.messageKey());
             assertFalse(value == null || value.isBlank(), outcome.messageKey() + " is missing");
         }
 
-        String plain = messages.getString("admin.add-done");
-        assertFalse(plain == null || plain.contains("%points%"), plain);
-        String withPoints = messages.getString("admin.add-done-points");
-        assertTrue(withPoints != null && withPoints.contains("%points%"), withPoints);
+        String plain = Lines.raw(messages, "admin.add-done");
+        assertFalse(plain == null || plain.contains("{points}"), plain);
+        String withPoints = Lines.raw(messages, "admin.add-done-points");
+        assertTrue(withPoints != null && withPoints.contains("{points}"), withPoints);
 
-        String notATask = messages.getString("admin.add-not-a-task");
-        assertTrue(notATask.contains("%activity%"), notATask);
-        assertTrue(notATask.contains("%player%"), notATask);
+        String notATask = Lines.raw(messages, "admin.add-not-a-task");
+        assertTrue(notATask.contains("{activity}"), notATask);
+        assertTrue(notATask.contains("{player}"), notATask);
         assertTrue(notATask.contains("--force"), notATask);
     }
 
@@ -357,7 +360,7 @@ class ActivityCommandTest {
             ActivityConfiguration config = f.manager.getConfiguration();
             assertEquals("New reward", config.rewardPool().getFirst().display());
             assertFalse(config.rewardsPending());
-            assertEquals(List.of(config.messages().get("admin.rewards-applied", "%week%", config.rewardWeek())),
+            assertEquals(List.of(config.messages().get("admin.rewards-applied", Arg.text("week", config.rewardWeek()))),
                 admin.sent);
             assertTrue(Files.readString(f.rewardLock()).contains("New reward"));
             assertEquals(List.of("ACTIVITY-AUDIT sender=\"Operator\" action=rewards-apply week="
@@ -403,18 +406,18 @@ class ActivityCommandTest {
             f.manager.getStore().get(online.getUniqueId()).addPoints(3, 50);
             f.cached("Steve", false);
             f.run(admin, "check", "Steve");
-            assertEquals(f.manager.getConfiguration().messages().get("admin.check-header", "%player%", "Steve"),
+            assertEquals(f.manager.getConfiguration().messages().get("admin.check-header", Arg.text("player", "Steve")),
                 admin.sent.getFirst(), "an exact online player must take precedence over the offline cache");
             admin.sent.clear();
             f.run(admin, "check", "Alex");
-            assertEquals(List.of(f.manager.getConfiguration().messages().get("admin.check-no-data", "%player%", "Alex")),
+            assertEquals(List.of(f.manager.getConfiguration().messages().get("admin.check-no-data", Arg.text("player", "Alex"))),
                 admin.sent);
             admin.sent.clear();
             f.run(admin, "check", "NeverJoined");
             f.run(admin, "check", "Unknown");
 
-            assertEquals(List.of(f.manager.getConfiguration().messages().get("admin.unknown-player", "%player%", "NeverJoined"),
-                f.manager.getConfiguration().messages().get("admin.unknown-player", "%player%", "Unknown")), admin.sent);
+            assertEquals(List.of(f.manager.getConfiguration().messages().get("admin.unknown-player", Arg.text("player", "NeverJoined")),
+                f.manager.getConfiguration().messages().get("admin.unknown-player", Arg.text("player", "Unknown"))), admin.sent);
             assertNull(f.manager.getStore().peek(cached.getUniqueId()));
         }
     }
@@ -431,7 +434,7 @@ class ActivityCommandTest {
             f.run(admin, "reset", "TypedName");
 
             assertEquals(0, data.points());
-            assertEquals(List.of(f.manager.getConfiguration().messages().get("admin.reset-done", "%player%", "TypedName")),
+            assertEquals(List.of(f.manager.getConfiguration().messages().get("admin.reset-done", Arg.text("player", "TypedName"))),
                 admin.sent);
             assertTrue(f.audit().getFirst().contains("target=\"TypedName\" uuid=" + target.getUniqueId()));
             admin.sent.clear();
@@ -460,8 +463,8 @@ class ActivityCommandTest {
                 f.run(admin, "add", "Steve", "vote", value);
                 boolean number = value.equals("many") || value.equals("2147483648");
                 assertEquals(List.of(number
-                    ? f.manager.getConfiguration().messages().get("admin.invalid-number", "%value%", value)
-                    : f.manager.getConfiguration().messages().get("admin.out-of-range", "%max%", 1_000_000)), admin.sent);
+                    ? f.manager.getConfiguration().messages().get("admin.invalid-number", Arg.text("value", value))
+                    : f.manager.getConfiguration().messages().get("admin.out-of-range", Arg.text("max", 1_000_000))), admin.sent);
                 assertTrue(f.audit().getFirst().endsWith(number ? "result=invalid-number" : "result=out-of-range"));
                 assertNull(f.manager.getStore().peek(target.getUniqueId()));
             }
@@ -475,11 +478,11 @@ class ActivityCommandTest {
             UUID uuid = target.getUniqueId();
             Sender admin = f.admin();
             f.run(admin, "add", "Steve", "gone", "1");
-            assertEquals(List.of(f.manager.getConfiguration().messages().get("admin.unknown-activity", "%activity%", "gone")), admin.sent);
+            assertEquals(List.of(f.manager.getConfiguration().messages().get("admin.unknown-activity", Arg.text("activity", "gone"))), admin.sent);
             admin.sent.clear();
             f.run(admin, "add", "Steve", "quest", "1");
             assertEquals(List.of(f.manager.getConfiguration().messages().get("admin.add-not-a-task",
-                "%activity%", "quest", "%player%", "Steve")), admin.sent);
+                Arg.text("activity", "quest"), Arg.text("player", "Steve"))), admin.sent);
             assertEquals(0, f.manager.getStore().peek(uuid).points());
             f.manager.reveal(uuid, f.manager.tasks(uuid).tasks().indexOf("quest"));
             f.run(admin, "add", "Steve", "quest", "5");
@@ -490,7 +493,7 @@ class ActivityCommandTest {
 
             assertEquals(5, f.manager.getStore().peek(uuid).points());
             assertEquals(List.of(f.manager.getConfiguration().messages().get("admin.add-capped-vote-share",
-                "%count%", 1, "%activity%", "quest", "%player%", "Steve", "%points%", 0, "%max%", 50)), admin.sent);
+                Arg.text("count", 1), Arg.text("activity", "quest"), Arg.text("player", "Steve"), Arg.text("points", 0), Arg.text("max", 50))), admin.sent);
             assertTrue(f.audit().getFirst().endsWith("result=CAPPED_VOTE_SHARE"));
         }
     }
@@ -508,7 +511,7 @@ class ActivityCommandTest {
             f.run(admin, "add", "Steve", "vote", "2");
 
             assertEquals(List.of(f.manager.getConfiguration().messages().get("admin.add-held",
-                "%count%", 2, "%activity%", "vote", "%player%", "Steve")), admin.sent);
+                Arg.text("count", 2), Arg.text("activity", "vote"), Arg.text("player", "Steve"))), admin.sent);
             assertEquals(2, f.manager.getStore().peek(target.getUniqueId()).pending().get("vote"));
             assertTrue(f.audit().getFirst().endsWith("result=HELD"));
         }
@@ -598,10 +601,30 @@ class ActivityCommandTest {
         Sender(Set<String> permissions) {
             when(bukkit.getName()).thenReturn("Operator");
             when(bukkit.hasPermission(anyString())).thenAnswer(call -> permissions.contains(call.getArgument(0)));
-            doAnswer(call -> { sent.add(call.getArgument(0)); return null; }).when(bukkit).sendMessage(anyString());
+            doAnswer(call -> { sent.add(Lines.sent(call.getArgument(0))); return null; }).when(bukkit).sendMessage(any(Component.class));
         }
 
         String plain() { return net.md_5.bungee.api.ChatColor.stripColor(String.join("\n", sent)); }
+    }
+
+    @Test
+    void staffHearAboutBrokenMessagesAfterAReload() throws Exception {
+        try (CommandFixture f = new CommandFixture(directory)) {
+            Sender admin = f.admin();
+            f.run(admin, "reload");
+            assertFalse(admin.plain().contains("messages.yml"), admin.plain());
+
+            Files.writeString(f.folder.resolve("messages.yml"), "no-such-text: hello\nreward-ready: 'Come and get it'\n");
+            for (String[] args : List.of(new String[] {"reload"}, new String[] {"rewards", "apply"})) {
+                admin.sent.clear();
+                f.run(admin, args);
+                assertTrue(admin.sent.contains(f.manager.getConfiguration().messages()
+                    .get("admin.message-problems", Arg.text("count", 1))
+                    .replaceFirst("^(?:§.)+\\[activity] ", "")), admin.plain());
+            }
+            assertEquals("no-such-text: hello\nreward-ready: 'Come and get it'\n",
+                Files.readString(f.folder.resolve("messages.yml")), "the live file was rewritten");
+        }
     }
 
     private static final class CommandFixture implements AutoCloseable {
@@ -627,7 +650,8 @@ class ActivityCommandTest {
             JavaPlugin plugin = mock(JavaPlugin.class);
             when(plugin.getDataFolder()).thenReturn(folder.toFile());
             when(plugin.getConfig()).thenAnswer(call -> YamlConfiguration.loadConfiguration(folder.resolve("config.yml").toFile()));
-            when(plugin.getResource("messages.yml")).thenAnswer(call -> Files.newInputStream(Path.of("src/main/resources/messages.yml")));
+            when(plugin.getName()).thenReturn("activity");
+            when(plugin.getResource(anyString())).thenAnswer(call -> Files.newInputStream(Path.of("src/main/resources", (String) call.getArgument(0))));
             Logger logger = Logger.getAnonymousLogger();
             logger.setUseParentHandlers(false);
             logger.addHandler(new Handler() {

@@ -1,8 +1,10 @@
 package net.tfminecraft.activitytf.managers;
 
+import net.tfminecraft.activitytf.ActivityPlugin;
+import net.tfminecraft.tlibs.feedback.PluginMessages;
+import net.tfminecraft.activitytf.testsupport.Lines;
 import org.bukkit.Bukkit;
 import org.bukkit.Server;
-import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.objenesis.ObjenesisStd;
@@ -150,7 +152,7 @@ public final class TestManagers {
         InvocationHandler handler = (proxy, method, args) -> switch (method.getName()) {
             case "getUniqueId" -> uuid;
             case "hasPermission", "isPermissionSet" -> permissions.contains(String.valueOf(args[0]));
-            case "sendMessage" -> chat.add(String.valueOf(args[0]));
+            case "sendMessage" -> chat.add(Lines.sent(args[0]));
             case "getLocation", "playSound", "openInventory" -> null;
             case "toString" -> "stub-player";
             case "hashCode" -> uuid.hashCode();
@@ -163,8 +165,7 @@ public final class TestManagers {
 
     public static void messages(ActivityManager manager) {
         try {
-            set(manager.getConfiguration().messages(), "messages",
-                YamlConfiguration.loadConfiguration(new File("src/main/resources/messages.yml")));
+            set(manager.getConfiguration().messages(), "texts", PluginMessages.bundled(ActivityPlugin.class));
         } catch (ReflectiveOperationException e) {
             throw new RuntimeException(e);
         }

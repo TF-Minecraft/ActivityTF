@@ -64,16 +64,12 @@ final class RewardPreview {
         }
     }
 
-    static List<String> summarize(List<RewardEntry> entries) {
-        return preview(entries).lines();
-    }
-
     /**
      * One line per kind of outcome. Entries handing over the same items (stacks of one item added
      * together) share a line with a range per item; commands, and bundles whose display cannot be
-     * matched to their items, stay whole outcomes under their own text.
+     * matched to their items, stay whole outcomes under their own text, or {@code unnamed} without one.
      */
-    static Preview preview(List<RewardEntry> entries) {
+    static Preview preview(List<RewardEntry> entries, String unnamed) {
         Map<Object, Range> options = new LinkedHashMap<>();
         for (RewardEntry entry : entries) {
             if (entry.weight() <= 0) {
@@ -95,7 +91,7 @@ final class RewardPreview {
             } else {
                 String label = entry.display();
                 if (label == null || label.isBlank()) {
-                    label = "&7Other reward";
+                    label = unnamed;
                 }
                 options.putIfAbsent(label, new Range(List.of(), List.of(label), new int[0], new int[0]));
             }
