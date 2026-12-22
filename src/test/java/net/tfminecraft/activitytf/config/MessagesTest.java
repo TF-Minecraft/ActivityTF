@@ -268,7 +268,7 @@ class MessagesTest {
             used.add("referral.admin." + result);
         }
         Pattern dotted = Pattern.compile("\"((?:gui|admin|referral|placeholder)\\.[a-z.-]*[a-z])\"");
-        Pattern sent = Pattern.compile("(?:send\\(player|get|part)[,(] ?\"([a-z-]+)\"");
+        Pattern sent = Pattern.compile("(?:send(?:Paid)?\\(player|get|part)[,(] ?\"([a-z-]+)\"");
         try (var files = Files.walk(Path.of("src/main/java"))) {
             for (Path file : files.filter(path -> path.toString().endsWith(".java")).toList()) {
                 String code = Files.readString(file);

@@ -475,7 +475,7 @@ public class ActivityManager {
                 if (!dispatchRewards(player, drawn, "milestone " + milestone, itemMultiplier)) {
                     return false;
                 }
-                messages.send(player, "reward-claimed", Arg.trusted("reward", drawn.display()));
+                messages.sendPaid(player, "reward-claimed", Arg.trusted("reward", drawn.display()));
                 return true;
             },
             Utils.safeForLog(player.getName()) + "/" + player.getUniqueId(), plugin.getLogger());
@@ -674,7 +674,7 @@ public class ActivityManager {
             return false;
         }
 
-        messages.send(player, "daily-reward-claimed", Arg.trusted("reward", paid.display()));
+        messages.sendPaid(player, "daily-reward-claimed", Arg.trusted("reward", paid.display()));
         playSound(player, config.barCompleteSound());
         return true;
     }

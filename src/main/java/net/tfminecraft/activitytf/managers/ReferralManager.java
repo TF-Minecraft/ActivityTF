@@ -1003,7 +1003,7 @@ public class ReferralManager {
             return Claim.FAILED;
         }
         String shown = entry.display() == null || entry.display().isBlank() ? reward.display() : entry.display();
-        messages().send(player, "referral.claimed", Arg.trusted("reward", shown));
+        messages().sendPaid(player, "referral.claimed", Arg.trusted("reward", shown));
         audit(player, "action=claim at=" + Utils.quotedForLog(at) + " reward=" + Utils.quotedForLog(plainText(shown))
             + " result=done");
         return Claim.CLAIMED;

@@ -9,11 +9,13 @@ import net.tfminecraft.tlibs.feedback.MessageType;
 import net.tfminecraft.tlibs.feedback.PluginMessages;
 import net.tfminecraft.tlibs.feedback.Theme;
 import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.logging.Level;
 
 /**
  * Every text players see, from messages.yml through TLibs. The file gives each text its type; one without a type is
@@ -57,6 +59,16 @@ public class Messages {
 
     public void send(CommandSender to, String path, Arg... args) {
         message(path, args).send(to);
+    }
+
+    /** Tells a player what they were just paid. A text that fails to show must not stop the rest of the payout. */
+    public void sendPaid(Player to, String path, Arg... args) {
+        try {
+            send(to, path, args);
+        } catch (RuntimeException | LinkageError e) {
+            plugin.getLogger().log(Level.WARNING, "Could not show " + path + " to " + to.getUniqueId()
+                + ". The reward itself was handed over.", e);
+        }
     }
 
     /** One line with section codes, for an item. */

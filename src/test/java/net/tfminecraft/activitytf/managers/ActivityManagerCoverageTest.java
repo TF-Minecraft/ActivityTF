@@ -1,5 +1,6 @@
 package net.tfminecraft.activitytf.managers;
 
+import net.tfminecraft.activitytf.config.Messages;
 import net.tfminecraft.activitytf.testsupport.Lines;
 import net.tfminecraft.activitytf.hooks.TLibsItems;
 import net.tfminecraft.activitytf.models.PlayerData;
@@ -215,6 +216,19 @@ class ActivityManagerCoverageTest {
         assertEquals(20, claimedOnDisk());
         assertEquals(2, player.getInventory().getItem(0).getAmount());
         assertEquals(Material.EMERALD, player.getInventory().getItem(1).getType());
+    }
+
+    @Test
+    void rewardTextThatCannotBeShownDoesNotStopThePayout() throws Exception {
+        load(true);
+        points(20);
+        field(Messages.class, "texts").set(manager.getConfiguration().messages(), null);
+        assertEquals(2, manager.claim(player));
+        assertEquals(20, claimedOnDisk());
+        assertEquals(Material.DIAMOND, player.getInventory().getItem(0).getType());
+        assertEquals(Material.EMERALD, player.getInventory().getItem(1).getType());
+        assertEquals(2, warnings("The reward itself was handed over"));
+        assertEquals(0, warnings("paid none of the milestones"));
     }
 
     @Test
