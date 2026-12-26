@@ -297,21 +297,26 @@ public class ReferralStore {
                 return false;
             }
             lastWritten = seq;
-            File temp = new File(file.getParentFile(), FILE + ".tmp");
             try {
-                snapshot.save(temp);
-                try {
-                    Files.move(temp.toPath(), file.toPath(),
-                        StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-                } catch (AtomicMoveNotSupportedException e) {
-                    Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
-                }
+                replace(file, snapshot);
                 return true;
             } catch (IOException e) {
                 plugin.getLogger().severe("Failed to write " + FILE + ": " + e.getMessage());
                 dirty = true;
                 return false;
             }
+        }
+    }
+
+    /** Writes {@code yaml} beside {@code file} first, so a crash leaves the old or the new file, never half of one. */
+    static void replace(File file, YamlConfiguration yaml) throws IOException {
+        File temp = new File(file.getParentFile(), file.getName() + ".tmp");
+        yaml.save(temp);
+        try {
+            Files.move(temp.toPath(), file.toPath(),
+                StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (AtomicMoveNotSupportedException e) {
+            Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
         }
     }
 }

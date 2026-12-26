@@ -277,7 +277,12 @@ public class ReferralManager {
     }
 
     boolean counts(Player player, long now) {
-        if (!config.enabled() || !seasonStarted() || config.ignoredWorld(player.getWorld().getName())) {
+        return config.enabled() && seasonStarted() && active(player, now);
+    }
+
+    /** At the keyboard and playing a character, whether or not referrals are on. */
+    boolean active(Player player, long now) {
+        if (config.ignoredWorld(player.getWorld().getName())) {
             return false;
         }
         Duration afk = Duration.ofMinutes(config.afkMinutes());

@@ -1,0 +1,46 @@
+# The return week: a player who was away for a long time gets one week in which daily tasks count more and a few
+# goals pay extra rewards. Normal caps and rewards stay the same. /activity reload applies changes.
+# Off by default. While it is off nothing is counted and returns.yml is not touched.
+enabled: false
+
+# Who gets the offer, decided when they join
+away-days: 28          # not on the server for this long
+active-hours: 10       # active playtime they need from before they left
+# Active playtime is only known from this day on, so accounts that first joined earlier need no hours.
+history-from: "2026-10-25"
+every-days: 90         # at most one return week per account in this many days, counted from its start
+
+# The offer waits until the player clicks it in /activity, or has been active for this long.
+# Active means the same as in referral.yml (playtime.afk-minutes, move-blocks and ignored-worlds).
+start-after-minutes: 30
+window-days: 7
+claim-days: 7          # rewards from reached goals can still be claimed for this long after the week
+
+# Progress on daily tasks counts this many times during the week, except for these tasks.
+task-multiplier: 2
+normal-tasks: [vote, playtime]
+
+# target: what the goal needs. reward: items (as in config.yml), or pool with draws.
+#   pool: act draws from the pool the first weekly reward uses this week, so it follows act changes by itself.
+#   draws are single draws: rewards.multiplier in config.yml does not apply.
+# Remove a goal to turn it off. 'all' is reached with every other goal.
+goals:
+  minutes:             # active minutes, including the ones before the week started
+    target: 60
+    reward:
+      display: "#50d990x50 #e6ca40Gold Denar"
+      items:
+        - item: m.currency.gold_coin
+          amount: 50
+  tasks:               # different daily tasks finished at least once (normal-tasks don't count)
+    target: 3
+    reward: {pool: act, draws: 1}
+  days:                # days with at least day-minutes active minutes
+    target: 3
+    day-minutes: 20
+    reward: {pool: act, draws: 1}
+  points:              # activity points earned during the week; the weekly reset does not clear them
+    target: 20
+    reward: {pool: pool_skin, draws: 1}
+  all:
+    reward: {pool: act, draws: 2}

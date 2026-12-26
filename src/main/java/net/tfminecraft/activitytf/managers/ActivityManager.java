@@ -17,6 +17,7 @@ import net.tfminecraft.activitytf.models.ActivityDef;
 import net.tfminecraft.activitytf.models.PlayerData;
 import net.tfminecraft.activitytf.models.RecordResult;
 import net.tfminecraft.activitytf.models.Recorded;
+import net.tfminecraft.activitytf.models.ReturnData;
 import net.tfminecraft.activitytf.models.RewardEntry;
 import net.tfminecraft.activitytf.store.PlayerStore;
 import net.tfminecraft.activitytf.utils.ItemPath;
@@ -55,6 +56,7 @@ public class ActivityManager {
     private final ActivityConfiguration config;
     private final PlayerStore store;
     private final ReferralManager referrals;
+    private final ReturnManager returns;
 
     private final Set<String> warnedStoreNotLoaded = new HashSet<>();
 
@@ -83,6 +85,7 @@ public class ActivityManager {
         this.config = new ActivityConfiguration(plugin);
         this.store = new PlayerStore(plugin, config);
         this.referrals = new ReferralManager(plugin, this);
+        this.returns = new ReturnManager(plugin, this);
     }
 
     public static ActivityManager getInstance(JavaPlugin plugin) {
@@ -110,6 +113,7 @@ public class ActivityManager {
         store.startAutoSave();
         startPlaytime();
         referrals.initialize();
+        returns.initialize();
     }
 
     private void startPlaytime() {
@@ -138,6 +142,7 @@ public class ActivityManager {
             playtime = null;
         }
         store.shutdown();
+        returns.shutdown();
         referrals.shutdown();
         instance = null;
     }
@@ -154,12 +159,33 @@ public class ActivityManager {
         return referrals;
     }
 
+    public ReturnManager returns() {
+        return returns;
+    }
+
     public Logger logger() {
         return plugin.getLogger();
     }
 
     public Recorded recordAction(UUID uuid, String activityId, int amount) {
-        return record(uuid, activityId, amount, true).outcome();
+        return recordPlayed(uuid, activityId, returns.boosted(uuid, activityId, amount)).outcome();
+    }
+
+    // Something a player did themselves, unlike what staff add: it also counts for their return week.
+    private RecordResult recordPlayed(UUID uuid, String activityId, int amount) {
+        if (returns.phase(uuid) != ReturnData.Phase.OPEN) {
+            return record(uuid, activityId, amount, true);
+        }
+        int before = completions(uuid, activityId);
+        RecordResult result = record(uuid, activityId, amount, true);
+        returns.onProgress(uuid, activityId, result.pointsAwarded(), completions(uuid, activityId) > before);
+        return result;
+    }
+
+    private int completions(UUID uuid, String activityId) {
+        ActivityDef def = config.activity(activityId);
+        PlayerData data = def == null ? null : store.rolled(uuid);
+        return data == null ? 0 : def.completions(data.count(activityId));
     }
 
     public RecordResult recordAdmin(UUID uuid, String activityId, int amount, boolean force) {
@@ -406,7 +432,7 @@ public class ActivityManager {
         if (revealedId != null) {
             int held = data.takePending(revealedId);
             if (held > 0) {
-                record(uuid, revealedId, held, true);
+                recordPlayed(uuid, revealedId, held);
             }
         }
         return new Reveal(revealedId, drawChanged);
@@ -726,6 +752,23 @@ public class ActivityManager {
             () -> dispatchCommands(player, entry.commands(), "reward", plugin.getLogger(), CONSOLE));
     }
 
+    boolean dispatchReturnRewards(Player player, RewardEntry entry, String at) {
+        return dispatchRewards(
+            () -> giveItems(player, entry, 1, at,
+                this::resolveRewardItem, plugin.getLogger()),
+            () -> dispatchCommands(player, entry.commands(), "reward", plugin.getLogger(), CONSOLE, true));
+    }
+
+    int requiredSlots(RewardEntry entry) {
+        int slots = 0;
+        for (RewardEntry.Item item : entry.items()) {
+            ItemStack stack = resolveRewardItem(item.path());
+            int max = usable(stack) ? Math.max(1, stack.getMaxStackSize()) : 64;
+            slots += (item.amount() + max - 1) / max;
+        }
+        return slots;
+    }
+
     static boolean dispatchRewards(BooleanSupplier items, BooleanSupplier commands) {
         boolean gaveItems = items.getAsBoolean();
         boolean ranCommands = commands.getAsBoolean();
@@ -824,6 +867,11 @@ public class ActivityManager {
 
     static boolean dispatchCommands(Player player, List<String> commands, String what, Logger logger,
                                     Predicate<String> console) {
+        return dispatchCommands(player, commands, what, logger, console, false);
+    }
+
+    static boolean dispatchCommands(Player player, List<String> commands, String what, Logger logger,
+                                    Predicate<String> console, boolean requireAccepted) {
         String name = player.getName();
         String uuid = player.getUniqueId().toString();
         boolean ranAny = false;
@@ -837,13 +885,15 @@ public class ActivityManager {
             }
 
             try {
-                if (!console.test(command.replace("%player%", name).replace("%uuid%", uuid))
-                    && reportOnce(what, command)) {
+                boolean accepted = console.test(command.replace("%player%", name).replace("%uuid%", uuid));
+                if (!accepted && reportOnce(what, command)) {
                     logger.warning("The " + what + " command '" + Utils.safeForLog(String.valueOf(command))
                         + "' was refused by the console - it is probably unknown on this server. Not"
                         + " reported again until /activity reload.");
                 }
-                ranAny = true;
+                if (accepted || !requireAccepted) {
+                    ranAny = true;
+                }
             } catch (Throwable t) {
                 if (reportOnce(what + "-threw", command)) {
                     logger.severe("A " + what + " command '" + Utils.safeForLog(String.valueOf(command))
@@ -998,6 +1048,7 @@ public class ActivityManager {
         TLibsItems.reset();
         reportedBrokenCommands.clear();
         referrals.reload();
+        returns.reload();
     }
 
     private void playSound(Player player, String soundKey) {

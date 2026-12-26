@@ -23,8 +23,13 @@ public final class Utils {
 
     /** The server's time zone as players read it ("UTC"); the day resets at midnight in this zone. */
     public static String serverZone() {
+        return serverZone(System.currentTimeMillis());
+    }
+
+    /** The server's time zone abbreviation at {@code millis}, matching DST at that instant. */
+    public static String serverZone(long millis) {
         java.util.TimeZone zone = java.util.TimeZone.getDefault();
-        return zone.getDisplayName(zone.inDaylightTime(new java.util.Date()), java.util.TimeZone.SHORT,
+        return zone.getDisplayName(zone.inDaylightTime(new java.util.Date(millis)), java.util.TimeZone.SHORT,
             java.util.Locale.ROOT);
     }
 

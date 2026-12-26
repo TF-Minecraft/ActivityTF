@@ -1,6 +1,7 @@
 package net.tfminecraft.activitytf.config;
 
 import net.tfminecraft.activitytf.managers.ReferralManager;
+import net.tfminecraft.activitytf.models.ReturnGoal;
 import net.tfminecraft.activitytf.testsupport.Lines;
 import net.tfminecraft.activitytf.testsupport.Looks;
 import net.tfminecraft.activitytf.utils.Bar;
@@ -81,6 +82,13 @@ class MessagesTest {
         values.put("players", "2 players");
         values.put("played", "1h 35m");
         values.put("goal", "5h");
+        values.put("days", "7");
+        values.put("times", "2");
+        values.put("target", "3");
+        values.put("until", "2 January 10:16 UTC");
+        values.put("phase", "open");
+        values.put("start", "never");
+        values.put("progress", "minutes 12/60");
         values.put("reward", REWARD);
         values.put("bar", Bar.render(3, 10, 20));
         return values;
@@ -264,10 +272,13 @@ class MessagesTest {
             used.add("referral.gui.invitee-line-" + name(state));
         }
         used.add("referral.gui.invitee-line-held");
+        for (ReturnGoal goal : ReturnGoal.values()) {
+            used.add("return.goal." + goal.key());
+        }
         for (String result : List.of("save-failed", "no-milestone", "no-rare-step", "unchanged")) {
             used.add("referral.admin." + result);
         }
-        Pattern dotted = Pattern.compile("\"((?:gui|admin|referral|placeholder)\\.[a-z.-]*[a-z])\"");
+        Pattern dotted = Pattern.compile("\"((?:gui|admin|referral|return|placeholder)\\.[a-z.-]*[a-z])\"");
         Pattern sent = Pattern.compile("(?:send(?:Paid)?\\(player|get|part)[,(] ?\"([a-z-]+)\"");
         try (var files = Files.walk(Path.of("src/main/java"))) {
             for (Path file : files.filter(path -> path.toString().endsWith(".java")).toList()) {
