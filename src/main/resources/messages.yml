@@ -66,6 +66,49 @@ gui:
   referral-name: "<header>Referrals"
   referral-lore: "Who invited you, and the players you invited"
 
+# The return week (return.yml). {times} is task-multiplier.
+return:
+  # Sent on every join while the offer waits
+  offer:
+    type: reward
+    text:
+      - "<bold>Welcome back!</bold> <text>A return week is waiting for you: <val>{days}</val> days with <val>{times}x</val> progress on daily tasks and extra rewards."
+      - "<text>It has <val>not started yet</val>, so nothing is wasted. Start it in <accent>/activity</accent> when you have time to play. Otherwise it starts after <val>{minutes}</val> more active minutes."
+  started: { type: success, text: "<bold>Your return week has started!</bold> <text>It runs until <val>{until}</val>. Daily tasks progress <val>{times}x</val> as fast, except voting and time played. Your goals are in <accent>/activity</accent>." }
+  # Sent on every join during the week
+  running: "Your return week has <val>{left}</val> left, with <val>{count}</val> of <val>{target}</val> goals done. See <accent>/activity</accent>."
+  ready: { type: reward, text: "<bold>Return Reward Ready!</bold> <text>Open <accent>/activity</accent> to claim." }
+  # Sent on every join after the week while a reached goal is not claimed
+  over: { type: reward, text: "<bold>Return Reward Ready!</bold> <text>Your return week is over. Claim what you earned in <accent>/activity</accent> before <val>{until}</val>." }
+  reached: { type: reward, text: "<bold>Return Goal Done!</bold> <text><val>{goal}</val>. Claim your reward in <accent>/activity</accent>." }
+  # Refused claims. They stay in chat because the menu covers the action bar.
+  no-room: { type: error, sound: none, text: "Your inventory is too full for that reward. Make some room and claim it again." }
+  wrong-world: { type: error, sound: none, text: "Play a character first. Rewards go to the character you are playing." }
+  goal:
+    minutes: "{target} active minutes"
+    tasks: "{target} different daily tasks finished"
+    days: "{minutes} active minutes on {target} days"
+    points: "{target} activity points earned"
+    all: "All other goals done"
+  menu:
+    name: "<header>Return Week"
+    offer:
+      - "<val>{days}</val> days with <val>{times}x</val> progress on daily tasks"
+      - "(not voting or time played) and extra goals."
+      - "It has <val>not started yet</val>. It starts when you click,"
+      - "or after <val>{target}</val> active minutes (<val>{count}</val>/<val>{target}</val>)."
+    running:
+      - "Time left: <val>{left}"
+      - "Daily tasks progress <val>{times}x</val> as fast,"
+      - "except voting and time played."
+    over: "The week is over. Claim before <val>{until}"
+    goal: "<bullet>{goal}"
+    progress: "<bullet>{goal}: <val>{count}</val>/<val>{target}"
+    reached: "<success>✔ {goal}"
+    claimed: "<muted>✔ {goal} (claimed)"
+    reward: "   Reward: <val>{reward}"
+    click-start: "<hint>Click to start your return week"
+
 # What %activity_done_<task>% shows on scoreboards and in other plugins
 placeholder: { done: "&a✔", not-done: "&c✘" }
 
@@ -113,6 +156,7 @@ admin:
   check-daily-reward-unclaimed: { type: list, text: "<bullet>Daily reward: <val>not claimed today" }
   check-keys: { type: list, text: "<bullet>Week <val>{week}</val>, day <val>{day}</val>" }
   check-stale: { type: list, text: "<bullet><warning>Stale:</warning> stored week <val>{week}</val>, day <val>{day}</val> is not the current one. Everything here is shown as it will be after their next login." }
+  check-return: { type: list, text: "<bullet>Return week: <val>{phase}</val>, last start <val>{start}</val>, {progress}, claimed <val>{claimed}</val>. Active playtime: <val>{minutes}</val> min" }
   check-no-tasks: { type: list, text: "<bullet>No tasks drawn yet today." }
   check-task-revealed: { type: list, text: "<bullet>{slot}. <success>{activity}</success> - revealed, count <val>{count}</val>, that count is worth <val>{points}</val> points before any cap" }
   check-task-hidden: { type: list, text: "<bullet>{slot}. <muted>{activity}</muted> - hidden" }

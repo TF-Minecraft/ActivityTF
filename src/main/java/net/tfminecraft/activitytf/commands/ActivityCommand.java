@@ -16,9 +16,12 @@ import net.tfminecraft.activitytf.config.ActivityConfiguration;
 import net.tfminecraft.activitytf.config.Messages;
 import net.tfminecraft.activitytf.gui.ActivityGui;
 import net.tfminecraft.activitytf.managers.ActivityManager;
+import net.tfminecraft.activitytf.managers.ReturnManager;
 import net.tfminecraft.activitytf.models.ActivityDef;
 import net.tfminecraft.activitytf.models.PlayerData;
 import net.tfminecraft.activitytf.models.RecordResult;
+import net.tfminecraft.activitytf.models.ReturnData;
+import net.tfminecraft.activitytf.models.ReturnGoal;
 import net.tfminecraft.activitytf.utils.Utils;
 import net.tfminecraft.tlibs.feedback.Arg;
 
@@ -261,6 +264,7 @@ public class ActivityCommand implements CommandExecutor, TabCompleter, Listener 
             ? "admin.check-daily-reward-claimed" : "admin.check-daily-reward-unclaimed");
         messages().send(sender, "admin.check-keys", Arg.text("week", data.weekKey()),
             Arg.text("day", data.dayKey()));
+        checkReturn(sender, target.getUniqueId());
 
         List<String> tasks = today ? data.tasks() : List.of();
         if (tasks.isEmpty()) {
@@ -279,6 +283,25 @@ public class ActivityCommand implements CommandExecutor, TabCompleter, Listener 
                 Arg.text("slot", slot + 1), Arg.text("count", count),
                 Arg.text("points", def == null ? 0 : def.rawWorth(count)), Arg.text("activity", display));
         }
+    }
+
+    private void checkReturn(CommandSender sender, UUID uuid) {
+        ReturnManager returns = manager.returns();
+        ReturnData data = returns.data(uuid);
+        if (data == null) {
+            return;
+        }
+        String[] progress = returns.getConfiguration().goals().entrySet().stream()
+            .filter(goal -> goal.getKey() != ReturnGoal.ALL)
+            .map(goal -> goal.getKey().key() + " " + data.progress(goal.getKey()) + "/" + goal.getValue().target())
+            .toArray(String[]::new);
+        messages().send(sender, "admin.check-return",
+            Arg.text("phase", returns.phase(uuid).name().toLowerCase(Locale.ROOT)),
+            Arg.text("minutes", data.activeMinutes()),
+            Arg.text("start", data.startedAt() == 0 ? "never" : ReturnManager.time(data.startedAt())),
+            Arg.text("progress", String.join(", ", progress)),
+            Arg.text("claimed", Arrays.stream(ReturnGoal.values()).filter(data::claimed).map(ReturnGoal::key)
+                .toList().toString()));
     }
 
     private void audit(CommandSender sender, String what) {

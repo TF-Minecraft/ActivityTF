@@ -29,6 +29,7 @@ import net.tfminecraft.activitytf.listeners.ProfessionUpgradeListener;
 import net.tfminecraft.activitytf.listeners.ProfessionXpListener;
 import net.tfminecraft.activitytf.listeners.ProvinceTravelListener;
 import net.tfminecraft.activitytf.listeners.ReferralListener;
+import net.tfminecraft.activitytf.listeners.ReturnListener;
 import net.tfminecraft.activitytf.listeners.NamedEventHook;
 import net.tfminecraft.activitytf.listeners.VehicleBuildListener;
 import net.tfminecraft.activitytf.listeners.VoteListener;
@@ -65,6 +66,7 @@ public class ActivityPlugin extends JavaPlugin {
         getCommand("referral").setExecutor(referralCommand);
         getCommand("referral").setTabCompleter(referralCommand);
         getServer().getPluginManager().registerEvents(new ReferralListener(manager.referrals()), this);
+        getServer().getPluginManager().registerEvents(new ReturnListener(manager.returns()), this);
         getServer().getPluginManager().registerEvents(referralGui, this);
 
         // Paper can enable soft dependencies after this plugin when their own dependencies form

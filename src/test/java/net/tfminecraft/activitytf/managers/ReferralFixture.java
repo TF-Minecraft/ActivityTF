@@ -150,7 +150,13 @@ public final class ReferralFixture {
 
     /** A player whose idle time, first join and connection the test controls; already joined. */
     public TestPlayer join(String name, String ip) {
-        TestPlayer player = new TestPlayer(server, name, ip, clock.get());
+        return join(name, ip, clock.get(), 0);
+    }
+
+    /** The same for an account the server's player files say first and last played at these times. */
+    public TestPlayer join(String name, String ip, long firstPlayed, long lastPlayed) {
+        TestPlayer player = new TestPlayer(server, name, ip, firstPlayed);
+        player.lastPlayed = lastPlayed;
         server.addPlayer(player);
         player.permissions = player.addAttachment(plugin, "activity.referral", true);
         player.permissions.setPermission("activity.use", true);
@@ -175,6 +181,7 @@ public final class ReferralFixture {
         public InetSocketAddress address;
         public PermissionAttachment permissions;
         public long firstPlayed;
+        public long lastPlayed;
 
         TestPlayer(ServerMock server, String name, String ip, long firstPlayed) {
             super(server, name, UUID.nameUUIDFromBytes(("OfflinePlayer:" + name).getBytes()));
@@ -195,6 +202,11 @@ public final class ReferralFixture {
         @Override
         public long getFirstPlayed() {
             return firstPlayed;
+        }
+
+        @Override
+        public long getLastPlayed() {
+            return lastPlayed;
         }
     }
 

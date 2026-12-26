@@ -16,12 +16,16 @@ import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import net.tfminecraft.activitytf.config.ActivityConfiguration;
+import net.tfminecraft.activitytf.config.ReturnConfiguration;
 import net.tfminecraft.activitytf.hooks.ItemsAdderItems;
 import net.tfminecraft.activitytf.hooks.TLibsItems;
 import net.tfminecraft.activitytf.config.Messages;
 import net.tfminecraft.activitytf.managers.ActivityManager;
+import net.tfminecraft.activitytf.managers.ReturnManager;
 import net.tfminecraft.activitytf.models.ActivityDef;
 import net.tfminecraft.activitytf.models.PlayerData;
+import net.tfminecraft.activitytf.models.ReturnData;
+import net.tfminecraft.activitytf.models.ReturnGoal;
 import net.tfminecraft.activitytf.models.RewardEntry;
 import net.tfminecraft.activitytf.utils.Bar;
 import net.tfminecraft.activitytf.utils.ItemPath;
@@ -42,6 +46,7 @@ public class ActivityGui implements Listener {
     private static final int REROLL_SLOT = 4;
     private static final int BAR_SLOT = 5;
     private static final int REFERRAL_SLOT = 22;
+    private static final int RETURN_SLOT = 21;
 
     private static final int[] TASK_SLOTS = {10, 11, 12, 13, 14, 15, 16};
 
@@ -106,6 +111,8 @@ public class ActivityGui implements Listener {
                 List.of(messages.get("gui.referral-lore"))));
         }
 
+        inventory.setItem(RETURN_SLOT, returnItem(messages, player));
+
         fillEmptySlots(inventory, messages);
 
         return inventory;
@@ -130,6 +137,67 @@ public class ActivityGui implements Listener {
         }
         String id = tasks.get(slot);
         return config.activity(id) == null ? null : id;
+    }
+
+    // The return week: null, and so a filler, when the player has none.
+    private ItemStack returnItem(Messages messages, Player player) {
+        ReturnManager returns = manager.returns();
+        ReturnData data = returns.data(player.getUniqueId());
+        ReturnData.Phase phase = returns.phase(player.getUniqueId());
+        int claimable = returns.claimable(data).size();
+        if (phase == ReturnData.Phase.NONE || phase == ReturnData.Phase.CLAIMING && claimable == 0) {
+            return null;
+        }
+        ReturnConfiguration config = returns.getConfiguration();
+        List<String> lore = new ArrayList<>();
+        switch (phase) {
+            case OFFERED -> lore.addAll(messages.lines("return.menu.offer", Arg.text("days", config.windowDays()),
+                Arg.text("times", config.multiplier()), Arg.text("count", data.minutes()),
+                Arg.text("target", config.startAfterMinutes())));
+            case OPEN -> lore.addAll(messages.lines("return.menu.running", Arg.text("left", returns.left(data)),
+                Arg.text("times", config.multiplier())));
+            default -> lore.add(messages.get("return.menu.over",
+                Arg.text("until", ReturnManager.time(returns.claimableUntil(data)))));
+        }
+        lore.add(" ");
+        config.goals().forEach((goal, wanted) -> {
+            String name = returns.goalName(goal);
+            if (data.claimed(goal)) {
+                lore.add(messages.get("return.menu.claimed", Arg.text("goal", name)));
+                return;
+            }
+            boolean counted = phase == ReturnData.Phase.OPEN && goal != ReturnGoal.ALL;
+            lore.add(returns.reached(data).contains(goal) ? messages.get("return.menu.reached", Arg.text("goal", name))
+                : counted ? messages.get("return.menu.progress", Arg.text("goal", name),
+                    Arg.text("count", data.progress(goal)), Arg.text("target", wanted.target()))
+                : messages.get("return.menu.goal", Arg.text("goal", name)));
+            lore.add(messages.get("return.menu.reward", Arg.trusted("reward", returnReward(messages, config, wanted.reward()))));
+        });
+        if (phase == ReturnData.Phase.OFFERED) {
+            lore.add(messages.get("return.menu.click-start"));
+        } else if (claimable > 0) {
+            lore.add(messages.get("gui.reward-click", Arg.text("count", claimable)));
+        }
+        return item(Material.BELL, messages.get("return.menu.name"), lore);
+    }
+
+    private String returnReward(Messages messages, ReturnConfiguration config, ReturnConfiguration.Reward reward) {
+        if (reward.fixed() != null) {
+            return Utils.colorize(reward.fixed().display());
+        }
+        String configured = manager.getConfiguration().poolDisplayName(config.poolName(reward));
+        String name = configured == null ? messages.get("gui.bar-lore-later-random") : Utils.colorize(configured);
+        return reward.draws() == 1 ? name
+            : messages.get("gui.bar-lore-later-many", Arg.text("count", reward.draws()), Arg.trusted("reward", name));
+    }
+
+    private void clickReturn(Player player, Inventory top) {
+        ReturnManager returns = manager.returns();
+        if (!returns.start(player)) {
+            returns.claim(player);
+        }
+        Messages messages = manager.getConfiguration().messages();
+        top.setItem(RETURN_SLOT, orFiller(returnItem(messages, player), messages));
     }
 
     private boolean referralShown(Player player) {
@@ -470,6 +538,14 @@ public class ActivityGui implements Listener {
             return;
         }
 
+        if (event.getRawSlot() == RETURN_SLOT) {
+            if (returnItem(manager.getConfiguration().messages(), player) != null) {
+                clickSound(player);
+                clickReturn(player, event.getView().getTopInventory());
+            }
+            return;
+        }
+
         if (event.getRawSlot() == REROLL_SLOT) {
             clickSound(player);
             reroll(player, event);
@@ -511,6 +587,7 @@ public class ActivityGui implements Listener {
         top.setItem(DAILY_BAR_SLOT, dailyBarItem(config, messages, data));
         top.setItem(REROLL_SLOT, rerollItem(config, messages, data, player));
         top.setItem(BAR_SLOT, barItem(config, messages, data));
+        top.setItem(RETURN_SLOT, orFiller(returnItem(messages, player), messages));
         for (int slot = 0; slot < TASK_SLOTS.length; slot++) {
             top.setItem(TASK_SLOTS[slot], taskOrFiller(config, data, slot));
         }
@@ -542,8 +619,11 @@ public class ActivityGui implements Listener {
 
     private ItemStack taskOrFiller(ActivityConfiguration config, PlayerData data, int slot) {
         Messages messages = config.messages();
-        ItemStack task = taskItem(config, messages, data, slot);
-        return task != null ? task : filler(messages);
+        return orFiller(taskItem(config, messages, data, slot), messages);
+    }
+
+    private ItemStack orFiller(ItemStack item, Messages messages) {
+        return item != null ? item : filler(messages);
     }
 
     private ItemStack filler(Messages messages) {

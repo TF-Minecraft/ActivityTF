@@ -34,6 +34,7 @@ import net.tfminecraft.activitytf.listeners.CraftListener;
 import net.tfminecraft.activitytf.listeners.CreatureKillListener;
 import net.tfminecraft.activitytf.listeners.JoinListener;
 import net.tfminecraft.activitytf.listeners.ReferralListener;
+import net.tfminecraft.activitytf.listeners.ReturnListener;
 import net.tfminecraft.activitytf.managers.ActivityManager;
 
 import java.lang.reflect.Field;
@@ -117,13 +118,13 @@ class ActivityPluginTest {
         assertSame(plugin.getCommand("activity").getExecutor(), plugin.getCommand("activity").getTabCompleter());
         assertEquals(Set.of(JoinListener.class, CraftListener.class, BreedListener.class,
             CreatureKillListener.class, ActivityGui.class, ActivityCommand.class,
-            ReferralListener.class, ReferralGui.class), listeners());
+            ReferralListener.class, ReturnListener.class, ReferralGui.class), listeners());
         assertTrue(server.dispatchCommand(server.getConsoleSender(), "activity"));
         assertNotNull(server.getConsoleSender().nextMessage());
         server.getScheduler().performOneTick();
         assertEquals(Set.of(JoinListener.class, CraftListener.class, BreedListener.class,
             CreatureKillListener.class, ActivityGui.class, ActivityCommand.class,
-            ReferralListener.class, ReferralGui.class), listeners());
+            ReferralListener.class, ReturnListener.class, ReferralGui.class), listeners());
         UUID uuid = UUID.randomUUID();
         manager.getStore().get(uuid).addPoints(7, manager.getConfiguration().barMax());
         server.getScheduler().performTicks(manager.getConfiguration().saveIntervalMinutes() * 1200L);
@@ -199,14 +200,14 @@ class ActivityPluginTest {
         enablePlugin();
         assertEquals(Set.of(JoinListener.class, CraftListener.class, BreedListener.class,
             CreatureKillListener.class, ActivityGui.class, ActivityCommand.class,
-            ReferralListener.class, ReferralGui.class), listeners());
+            ReferralListener.class, ReturnListener.class, ReferralGui.class), listeners());
         assertNull(expansions.getExpansion("activity"));
 
         server.getScheduler().performOneTick();
 
         assertEquals(Set.of("JoinListener", "CraftListener", "BreedListener", "CreatureKillListener",
             "ProvinceTravelListener", "ActivityGui", "ActivityCommand",
-            "ReferralListener", "ReferralGui", "VoteListener", "InstrumentListener",
+            "ReferralListener", "ReturnListener", "ReferralGui", "VoteListener", "InstrumentListener",
             "GeigerListener", "ProfessionXpListener", "MmoItemsStationListener", "VehicleBuildListener",
             "CharacterChatListener", "InjuryListener", "ProfessionUpgradeListener", "FurnitureListener", "BattleListener",
             "AdvancedCraftListener", "ArchaeologyListener", "MarketSaleListener", "CasinoWinListener", "DishCookedListener",

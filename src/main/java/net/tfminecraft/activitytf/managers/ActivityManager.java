@@ -17,6 +17,7 @@ import net.tfminecraft.activitytf.models.ActivityDef;
 import net.tfminecraft.activitytf.models.PlayerData;
 import net.tfminecraft.activitytf.models.RecordResult;
 import net.tfminecraft.activitytf.models.Recorded;
+import net.tfminecraft.activitytf.models.ReturnData;
 import net.tfminecraft.activitytf.models.RewardEntry;
 import net.tfminecraft.activitytf.store.PlayerStore;
 import net.tfminecraft.activitytf.utils.ItemPath;
@@ -55,6 +56,7 @@ public class ActivityManager {
     private final ActivityConfiguration config;
     private final PlayerStore store;
     private final ReferralManager referrals;
+    private final ReturnManager returns;
 
     private final Set<String> warnedStoreNotLoaded = new HashSet<>();
 
@@ -83,6 +85,7 @@ public class ActivityManager {
         this.config = new ActivityConfiguration(plugin);
         this.store = new PlayerStore(plugin, config);
         this.referrals = new ReferralManager(plugin, this);
+        this.returns = new ReturnManager(plugin, this);
     }
 
     public static ActivityManager getInstance(JavaPlugin plugin) {
@@ -110,6 +113,7 @@ public class ActivityManager {
         store.startAutoSave();
         startPlaytime();
         referrals.initialize();
+        returns.initialize();
     }
 
     private void startPlaytime() {
@@ -138,6 +142,7 @@ public class ActivityManager {
             playtime = null;
         }
         store.shutdown();
+        returns.shutdown();
         referrals.shutdown();
         instance = null;
     }
@@ -154,12 +159,33 @@ public class ActivityManager {
         return referrals;
     }
 
+    public ReturnManager returns() {
+        return returns;
+    }
+
     public Logger logger() {
         return plugin.getLogger();
     }
 
     public Recorded recordAction(UUID uuid, String activityId, int amount) {
-        return record(uuid, activityId, amount, true).outcome();
+        return recordPlayed(uuid, activityId, returns.boosted(uuid, activityId, amount)).outcome();
+    }
+
+    // Something a player did themselves, unlike what staff add: it also counts for their return week.
+    private RecordResult recordPlayed(UUID uuid, String activityId, int amount) {
+        if (returns.phase(uuid) != ReturnData.Phase.OPEN) {
+            return record(uuid, activityId, amount, true);
+        }
+        int before = completions(uuid, activityId);
+        RecordResult result = record(uuid, activityId, amount, true);
+        returns.onProgress(uuid, activityId, result.pointsAwarded(), completions(uuid, activityId) > before);
+        return result;
+    }
+
+    private int completions(UUID uuid, String activityId) {
+        ActivityDef def = config.activity(activityId);
+        PlayerData data = def == null ? null : store.rolled(uuid);
+        return data == null ? 0 : def.completions(data.count(activityId));
     }
 
     public RecordResult recordAdmin(UUID uuid, String activityId, int amount, boolean force) {
@@ -406,7 +432,7 @@ public class ActivityManager {
         if (revealedId != null) {
             int held = data.takePending(revealedId);
             if (held > 0) {
-                record(uuid, revealedId, held, true);
+                recordPlayed(uuid, revealedId, held);
             }
         }
         return new Reveal(revealedId, drawChanged);
@@ -998,6 +1024,7 @@ public class ActivityManager {
         TLibsItems.reset();
         reportedBrokenCommands.clear();
         referrals.reload();
+        returns.reload();
     }
 
     private void playSound(Player player, String soundKey) {
