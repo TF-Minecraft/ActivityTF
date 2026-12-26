@@ -514,8 +514,8 @@ class ReturnManagerTest {
         reachEverything(player);
         config(CONFIG.replace("tasks: {target: 3, reward: {pool: act}}",
             "tasks: {target: 3, reward: {pool: act, draws: 3}}"));
-        // The third draw finds an item that no longer exists.
-        int[] left = {2};
+        // The third draw finds an item that no longer exists (the slot check reads the pool once first).
+        int[] left = {3};
         TestManagers.pool(fixture.manager, "pool_act1", new AbstractList<>() {
             @Override public RewardEntry get(int index) {
                 return new RewardEntry(1, "Iron", List.of(), new AbstractList<>() {
@@ -776,5 +776,59 @@ class ReturnManagerTest {
         fixture.manager.reload();
         assertTrue(fixture.manager.getConfiguration().applyRewardsNow());
         assertEquals("pool", config.poolName(config.goals().get(ReturnGoal.TASKS).reward()));
+    }
+
+    @Test
+    void aRefusedCommandOnlyRewardRollsBackTheClaim() throws Exception {
+        config(CONFIG.replace("items: [{item: GOLD_INGOT, amount: 50}]",
+            "commands: [\"no-such-denar-command %player% 50\"]"));
+        TestPlayer player = back("Back", 28);
+        assertTrue(returns.start(player));
+        play(player, 60);
+        assertEquals(Claim.FAILED, returns.claim(player));
+        assertFalse(data(player).claimed(ReturnGoal.MINUTES));
+    }
+
+    @Test
+    void multiStackRewardsCheckRequiredInventorySlots() throws Exception {
+        config(CONFIG.replace("items: [{item: GOLD_INGOT, amount: 50}]",
+            "items: [{item: DIAMOND_SWORD, amount: 2}]"));
+        TestPlayer player = back("Back", 28);
+        assertTrue(returns.start(player));
+        play(player, 60);
+        for (int slot = 0; slot < 35; slot++) {
+            player.getInventory().setItem(slot, new ItemStack(Material.STONE));
+        }
+        assertEquals(Claim.NO_ROOM, returns.claim(player));
+        assertFalse(data(player).claimed(ReturnGoal.MINUTES));
+        player.getInventory().setItem(34, null);
+        assertEquals(Claim.CLAIMED, returns.claim(player));
+        assertEquals(2, count(player, Material.DIAMOND_SWORD));
+    }
+
+    @Test
+    void qualifyingDaysRecordedWhileOfferedSurviveAutoStart() {
+        TestPlayer player = back("Back", 28);
+        play(player, 20);
+        assertEquals(Phase.OFFERED, phase(player));
+        fixture.clock.addAndGet(DAY);
+        play(player, 10);
+        assertEquals(Phase.OPEN, phase(player));
+        assertEquals(30, data(player).progress(ReturnGoal.MINUTES));
+        assertEquals(1, data(player).progress(ReturnGoal.DAYS));
+    }
+
+    @Test
+    void formattedDeadlineUsesThatInstantsTimeZoneName() {
+        java.util.TimeZone before = java.util.TimeZone.getDefault();
+        try {
+            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Europe/London"));
+            long winter = java.time.Instant.parse("2026-01-15T12:00:00Z").toEpochMilli();
+            long summer = java.time.Instant.parse("2026-07-15T12:00:00Z").toEpochMilli();
+            assertTrue(ReturnManager.time(winter).endsWith("GMT"), ReturnManager.time(winter));
+            assertTrue(ReturnManager.time(summer).endsWith("BST"), ReturnManager.time(summer));
+        } finally {
+            java.util.TimeZone.setDefault(before);
+        }
     }
 }

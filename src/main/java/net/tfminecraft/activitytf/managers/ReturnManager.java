@@ -240,7 +240,8 @@ public class ReturnManager {
     }
 
     public static String time(long millis) {
-        return TIME.format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault())) + " " + Utils.serverZone();
+        return TIME.format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault())) + " "
+            + Utils.serverZone(millis);
     }
 
     // ---- progress ----------------------------------------------------------------------------
@@ -385,7 +386,7 @@ public class ReturnManager {
             return Claim.UNCONFIGURED;
         }
         // Room for the largest reward, checked before drawing, so a full inventory never shows or changes a draw.
-        int slots = pool.stream().mapToInt(entry -> entry.items().size()).max().getAsInt() * reward.draws();
+        int slots = pool.stream().mapToInt(activity::requiredSlots).max().getAsInt() * reward.draws();
         if (freeSlots(player) < slots) {
             return Claim.NO_ROOM;
         }
@@ -399,7 +400,7 @@ public class ReturnManager {
         int paid = 0;
         for (int draw = 0; draw < reward.draws(); draw++) {
             RewardEntry entry = ActivityManager.draw(pool);
-            if (!activity.dispatchRewards(player, entry, "return goal " + goal.key(), 1)) {
+            if (!activity.dispatchReturnRewards(player, entry, "return goal " + goal.key())) {
                 break;
             }
             paid++;

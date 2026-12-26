@@ -752,6 +752,23 @@ public class ActivityManager {
             () -> dispatchCommands(player, entry.commands(), "reward", plugin.getLogger(), CONSOLE));
     }
 
+    boolean dispatchReturnRewards(Player player, RewardEntry entry, String at) {
+        return dispatchRewards(
+            () -> giveItems(player, entry, 1, at,
+                this::resolveRewardItem, plugin.getLogger()),
+            () -> dispatchCommands(player, entry.commands(), "reward", plugin.getLogger(), CONSOLE, true));
+    }
+
+    int requiredSlots(RewardEntry entry) {
+        int slots = 0;
+        for (RewardEntry.Item item : entry.items()) {
+            ItemStack stack = resolveRewardItem(item.path());
+            int max = usable(stack) ? Math.max(1, stack.getMaxStackSize()) : 64;
+            slots += (item.amount() + max - 1) / max;
+        }
+        return slots;
+    }
+
     static boolean dispatchRewards(BooleanSupplier items, BooleanSupplier commands) {
         boolean gaveItems = items.getAsBoolean();
         boolean ranCommands = commands.getAsBoolean();
@@ -850,6 +867,11 @@ public class ActivityManager {
 
     static boolean dispatchCommands(Player player, List<String> commands, String what, Logger logger,
                                     Predicate<String> console) {
+        return dispatchCommands(player, commands, what, logger, console, false);
+    }
+
+    static boolean dispatchCommands(Player player, List<String> commands, String what, Logger logger,
+                                    Predicate<String> console, boolean requireAccepted) {
         String name = player.getName();
         String uuid = player.getUniqueId().toString();
         boolean ranAny = false;
@@ -863,13 +885,15 @@ public class ActivityManager {
             }
 
             try {
-                if (!console.test(command.replace("%player%", name).replace("%uuid%", uuid))
-                    && reportOnce(what, command)) {
+                boolean accepted = console.test(command.replace("%player%", name).replace("%uuid%", uuid));
+                if (!accepted && reportOnce(what, command)) {
                     logger.warning("The " + what + " command '" + Utils.safeForLog(String.valueOf(command))
                         + "' was refused by the console - it is probably unknown on this server. Not"
                         + " reported again until /activity reload.");
                 }
-                ranAny = true;
+                if (accepted || !requireAccepted) {
+                    ranAny = true;
+                }
             } catch (Throwable t) {
                 if (reportOnce(what + "-threw", command)) {
                     logger.severe("A " + what + " command '" + Utils.safeForLog(String.valueOf(command))

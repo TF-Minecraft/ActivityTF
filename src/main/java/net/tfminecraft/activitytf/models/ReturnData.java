@@ -158,7 +158,7 @@ public class ReturnData {
         }
         minutes++;
         dayMinutes++;
-        if (offeredAt == 0 && dayMinutes >= minutesPerDay) {
+        if (dayMinutes >= minutesPerDay) {
             days.add(today);
         }
     }
