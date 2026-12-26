@@ -105,10 +105,15 @@ public class ReturnStore {
         return write(snapshot(now), ++saves);
     }
 
-    /** Saves and forgets everything, on shutdown or when return weeks are turned off. */
+    /**
+     * Saves and forgets everything, on shutdown or when return weeks are turned off. What could not be saved is kept
+     * for the next close or for turning them on again.
+     */
     public void close(long now) {
         if (loaded) {
-            saveNow(now);
+            if (!saveNow(now)) {
+                return;
+            }
             synchronized (saveLock) {
                 loaded = false;
             }

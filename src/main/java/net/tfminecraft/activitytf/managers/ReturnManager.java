@@ -163,6 +163,8 @@ public class ReturnManager {
                 player.getLastPlayed(), 0);
             store.put(uuid, data);
         }
+        // The server also knows about sessions from while return weeks were off, and when a session ended.
+        data.seen(Math.max(data.lastSeen(), player.getLastPlayed()));
         if (data.phase(now, config.claimMillis()) == Phase.NONE && returning(data, now)) {
             data.offer(now);
             audit(player, "action=offer away-days=" + (now - data.lastSeen()) / 86_400_000L);
@@ -347,15 +349,23 @@ public class ReturnManager {
         return reached(data).stream().filter(goal -> !data.claimed(goal)).toList();
     }
 
-    /** Claims every reached goal, one by one, and stops at the first that cannot be paid. */
+    /**
+     * Claims every reached goal, one by one, and stops at the first that cannot be paid. A goal whose reward is not
+     * configured only holds up itself.
+     */
     public Claim claim(Player player) {
         ReturnData data = data(player.getUniqueId());
         Claim result = Claim.NOTHING;
+        boolean unconfigured = false;
         for (ReturnGoal goal : claimable(data)) {
             result = inMenuWorld(player) ? Claim.WRONG_WORLD : claim(player, data, goal);
-            if (result != Claim.CLAIMED) {
+            unconfigured |= result == Claim.UNCONFIGURED;
+            if (result != Claim.CLAIMED && result != Claim.UNCONFIGURED) {
                 break;
             }
+        }
+        if (unconfigured && result == Claim.CLAIMED) {
+            result = Claim.UNCONFIGURED;
         }
         switch (result) {
             case WRONG_WORLD -> messages().send(player, "return.wrong-world");
@@ -401,9 +411,9 @@ public class ReturnManager {
             return Claim.CLAIMED;
         }
         if (paid == 0) {
+            // Saved at once: a crash must not leave a goal claimed that paid nothing. The timer retries a failed save.
             data.setClaimed(goal, false);
-            store.markDirty();
-            store.saveSoon(now());
+            store.saveNow(now());
         }
         plugin.getLogger().severe("Return goal " + goal.key() + " paid " + paid + " of " + reward.draws()
             + " rewards to " + player.getUniqueId() + (paid == 0 ? "; it can be claimed again."

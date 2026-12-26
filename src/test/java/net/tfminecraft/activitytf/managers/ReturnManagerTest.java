@@ -235,6 +235,27 @@ class ReturnManagerTest {
     }
 
     @Test
+    void playingWhileReturnWeeksAreOffIsNoAbsence() throws Exception {
+        TestPlayer player = back("Back", 5);
+        player.disconnect();
+        config("enabled: false\n");
+        fixture.clock.addAndGet(40 * DAY);
+        long left = fixture.clock.get();
+        fixture.clock.addAndGet(DAY);
+        config(CONFIG);
+        assertEquals(Phase.NONE, phase(fixture.join("Back", "10.0.0.1", OLD, left)));
+    }
+
+    @Test
+    void theAbsenceStartsWhenTheLastSessionEnded() throws Exception {
+        UUID uuid = UUID.nameUUIDFromBytes("OfflinePlayer:Late".getBytes());
+        long login = START - 28 * DAY;
+        returns.getStore().put(uuid, new ReturnData(OLD, login, 0));
+        TestPlayer late = fixture.join("Late", null, OLD, login + 8 * DAY / 24);
+        assertEquals(Phase.NONE, phase(late));
+    }
+
+    @Test
     void aShortLookLeavesTheOfferAndNeverStacksASecondOne() {
         TestPlayer player = back("Back", 40);
         play(player, 12);
@@ -401,6 +422,21 @@ class ReturnManagerTest {
     }
 
     @Test
+    void aGoalWithoutAConfiguredRewardDoesNotHoldUpTheOthers() throws Exception {
+        TestPlayer player = back("Back", 28);
+        reachEverything(player);
+        config(CONFIG.replace("pool: pool_skin", "pool: pool_gone"));
+        assertEquals(Claim.UNCONFIGURED, returns.claim(player));
+        assertTrue(heard(player, "Rewards are not configured"));
+        assertFalse(data(player).claimed(ReturnGoal.POINTS));
+        assertEquals(4 * 7, count(player, Material.IRON_INGOT), "the goals after it were paid");
+        config(CONFIG);
+        assertEquals(Claim.CLAIMED, returns.claim(player));
+        assertEquals(1, count(player, Material.PAPER));
+        assertEquals(4 * 7, count(player, Material.IRON_INGOT));
+    }
+
+    @Test
     void claimsSurviveARestartAndCannotBeRepeated() throws Exception {
         TestPlayer player = back("Back", 28);
         reachEverything(player);
@@ -468,6 +504,7 @@ class ReturnManagerTest {
         config(CONFIG.replace("items: [{item: GOLD_INGOT, amount: 50}]", "items: [{item: m.currency.gold_coin}]"));
         assertEquals(Claim.FAILED, returns.claim(player));
         assertFalse(data(player).claimed(ReturnGoal.MINUTES));
+        assertTrue(Files.readString(folder.resolve(ReturnStore.FILE)).contains("claimed: []"), "saved at once");
         assertTrue(fixture.logs.stream().anyMatch(line -> line.contains("paid 0 of 1 rewards")));
     }
 
@@ -634,6 +671,19 @@ class ReturnManagerTest {
     }
 
     @Test
+    void turningItOffWhileSavingFailsLosesNoProgress() throws Exception {
+        TestPlayer player = back("Back", 28);
+        play(player, 12);
+        tmpBlocked(true);
+        config("enabled: false\n");
+        assertEquals(Phase.NONE, phase(player));
+        tmpBlocked(false);
+        config(CONFIG);
+        assertEquals(Phase.OFFERED, phase(player));
+        assertEquals(12, data(player).minutes());
+    }
+
+    @Test
     void aBrokenFileTurnsItOffUntilItIsFixed() throws Exception {
         TestPlayer player = back("Back", 28);
         returns.shutdown();
@@ -674,6 +724,10 @@ class ReturnManagerTest {
         TestPlayer player = back("Back", 28);
         fixture.server.getScheduler().performTicks(5 * 60 * 20 + 1);
         fixture.server.getScheduler().waitAsyncTasksFinished();
+        // The mock scheduler can return before its worker thread has picked the save up.
+        for (int wait = 0; wait < 500 && !Files.exists(folder.resolve(ReturnStore.FILE)); wait++) {
+            Thread.sleep(10);
+        }
         assertTrue(Files.readString(folder.resolve(ReturnStore.FILE)).contains(player.getUniqueId().toString()));
         assertTrue(returns.getStore().saveNow(START));
         // What a slow background save does when a claim was saved in the meantime.
