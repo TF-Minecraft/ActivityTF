@@ -235,6 +235,63 @@ class KeptRewardsTest {
     }
 
     @Test
+    void aLowerBarMaxSinceTheResetDropsNoReward() throws Exception {
+        TestPlayer player = join("Late");
+        aWeekAgo();
+        played(player.getUniqueId(), 45, 20, lastWeek);
+        fixture.server.getPluginManager().disablePlugin(fixture.plugin);
+        Path players = folder.resolve(PlayerStore.FILE);
+        Files.writeString(players, Files.readString(players).replace(thisWeek, lastWeek));
+        YamlConfiguration config = YamlConfiguration.loadConfiguration(folder.resolve("config.yml").toFile());
+        config.set("bar.max", 25);
+        config.set("bar.milestones", List.of(10, 20));
+        config.save(folder.resolve("config.yml").toFile());
+        fixture.server.getPluginManager().enablePlugin(fixture.plugin);
+
+        assertEquals(List.of(new Kept(lastWeek, 30), new Kept(lastWeek, 40)),
+            manager().kept().of(player.getUniqueId()));
+        assertEquals(List.of(10, 20), manager().getConfiguration().milestones());
+        assertEquals(25, manager().getConfiguration().barMax());
+    }
+
+    @Test
+    void theOldLockStaysOnDiskUntilWhatTheWeekLeftIsSaved() throws Exception {
+        TestPlayer player = join("Late");
+        aWeekAgo();
+        played(player.getUniqueId(), 12, 0, lastWeek);
+        saving(KeptRewards.FILE, false);
+        Path lock = folder.resolve(ActivityConfiguration.REWARD_LOCK_FILE);
+
+        manager().getStore().get(player.getUniqueId());
+
+        assertEquals(1, kept(player));
+        assertEquals(thisWeek, manager().getConfiguration().rewardWeek());
+        assertTrue(Files.readString(lock).contains(lastWeek), "a crash now ends the old week again");
+        minutes(1);
+        assertTrue(Files.readString(lock).contains(lastWeek));
+
+        saving(KeptRewards.FILE, true);
+        minutes(1);
+        assertTrue(Files.readString(lock).contains(thisWeek));
+        assertTrue(Files.readString(folder.resolve(KeptRewards.FILE)).contains(player.getUniqueId().toString()));
+    }
+
+    @Test
+    void aWeekWhosePlayersCouldNotBeReadIsNotOver() throws Exception {
+        TestPlayer player = join("Late");
+        aWeekAgo();
+        set(PlayerStore.class, manager().getStore(), "loaded", false);
+
+        manager().getStore().get(player.getUniqueId());
+        minutes(1);
+
+        Path lock = folder.resolve(ActivityConfiguration.REWARD_LOCK_FILE);
+        assertTrue(Files.readString(lock).contains(lastWeek), "it ends at the start that can read them");
+        assertFalse(Files.exists(folder.resolve(KeptRewards.FILE)));
+        assertEquals(thisWeek, manager().getConfiguration().rewardWeek());
+    }
+
+    @Test
     void aCrashBetweenKeepingThemAndTheNewWeekKeepsThemOnce() throws Exception {
         TestPlayer player = join("Late");
         aWeekAgo();

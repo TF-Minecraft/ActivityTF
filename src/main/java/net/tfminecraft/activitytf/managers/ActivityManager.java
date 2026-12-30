@@ -140,8 +140,14 @@ public class ActivityManager {
                 recordAction(player.getUniqueId(), "playtime", 1);
                 recordActiveMinute(player.getUniqueId());
             }
-            kept.saveIfDirty();
+            saveKept();
         }, MINUTE_TICKS, MINUTE_TICKS);
+    }
+
+    private void saveKept() {
+        if (kept.saveIfDirty() && store.isLoaded()) {
+            config.saveHeldLock();
+        }
     }
 
     static Duration afkThreshold(int minutes) {
@@ -154,7 +160,7 @@ public class ActivityManager {
             playtime = null;
         }
         store.shutdown();
-        kept.saveIfDirty();
+        saveKept();
         returns.shutdown();
         referrals.shutdown();
         instance = null;
@@ -492,7 +498,11 @@ public class ActivityManager {
     }
 
     /** Keeps what players reached and did not claim in the week that just ended. */
-    private void weekEnded(String week, YamlConfiguration rewards, ActivityConfiguration.RewardTable table) {
+    private boolean weekEnded(String week, YamlConfiguration rewards, ActivityConfiguration.RewardTable table) {
+        if (!store.isLoaded()) {
+            // Nobody's points are known. The week ends at the first start that can read them.
+            return false;
+        }
         Map<UUID, List<Integer>> due = new LinkedHashMap<>();
         store.all().forEach((uuid, data) -> {
             List<Integer> left = PlayerData.due(data.points(), data.claimedPoints(), table.milestones());
@@ -505,6 +515,7 @@ public class ActivityManager {
                 + due.values().stream().mapToInt(List::size).sum() + " unclaimed rewards for " + due.size()
                 + " players.");
         }
+        return kept.saved();
     }
 
     private record KeptClaim(int paid, boolean stopped) {

@@ -104,7 +104,9 @@ public class PlayerStore {
             return;
         }
 
-        players.put(uuid, parse(entry, config.barMax(), config.dailyMax(), id -> config.activity(id) != null,
+        // Right after a reset that the server was off for, the last week's milestones can lie above bar.max.
+        int max = Math.max(config.barMax(), Collections.max(config.milestones()));
+        players.put(uuid, parse(entry, max, config.dailyMax(), id -> config.activity(id) != null,
             config.activity("vote")));
     }
 

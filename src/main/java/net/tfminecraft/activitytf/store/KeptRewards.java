@@ -176,6 +176,10 @@ public class KeptRewards {
         save();
     }
 
+    public synchronized boolean saved() {
+        return !dirty;
+    }
+
     /** Tries again after a failed save. */
     public synchronized boolean saveIfDirty() {
         return !dirty || save();

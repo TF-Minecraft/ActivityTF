@@ -90,13 +90,19 @@ public class ActivityConfiguration {
                               Map<String, RewardEntry> daily) {
     }
 
-    /** Told that a week is over while its rewards are still the active ones, before the next week's replace them. */
+    /**
+     * Told that a week is over while its rewards are still the active ones, before the next week's replace them.
+     * Returns false while what that week left is not saved.
+     */
     @FunctionalInterface
     public interface WeekEnd {
-        void ended(String week, YamlConfiguration rewards, RewardTable table);
+        boolean ended(String week, YamlConfiguration rewards, RewardTable table);
     }
 
-    private WeekEnd weekEnd = (week, rewards, table) -> { };
+    private WeekEnd weekEnd = (week, rewards, table) -> true;
+
+    // What the last week left is not saved, so its lock stays on disk: after a crash that week is ended again.
+    private boolean lockHeld;
 
     private volatile String rewardWeek;
 
@@ -287,7 +293,7 @@ public class ActivityConfiguration {
             return true;
         }
 
-        boolean saved = writeLock(file, week, stagedSnapshot);
+        boolean saved = !lockHeld && writeLock(file, week, stagedSnapshot);
         if (!saved && applyNow) {
             return false;
         }
@@ -319,7 +325,15 @@ public class ActivityConfiguration {
 
     private void endWeek(String next) {
         if (rewardWeek != null && rewardWeek.compareTo(next) < 0) {
-            weekEnd.ended(rewardWeek, activeSnapshot, activeRewards());
+            lockHeld = !weekEnd.ended(rewardWeek, activeSnapshot, activeRewards());
+        }
+    }
+
+    /** Writes this week's lock once what the last week left is saved. */
+    public synchronized void saveHeldLock() {
+        if (lockHeld) {
+            lockHeld = false;
+            writeLock(lockFile(), rewardWeek, activeSnapshot);
         }
     }
 
@@ -335,7 +349,14 @@ public class ActivityConfiguration {
             return false;
         }
         rewardWeek = locked;
-        useLocked(lock);
+        int max = barMax;
+        try {
+            // Its milestones were valid then; a lower bar.max since must not drop any.
+            barMax = Integer.MAX_VALUE;
+            useLocked(lock);
+        } finally {
+            barMax = max;
+        }
         return true;
     }
 
