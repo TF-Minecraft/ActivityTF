@@ -94,8 +94,8 @@ class ActivityGuiTest {
     }
 
     @Test
-    void theTaskSlotsAreTheMiddleRowsSevenInnerSlots() throws ReflectiveOperationException {
-        assertArrayEqualsInts(new int[] {10, 11, 12, 13, 14, 15, 16}, taskSlots());
+    void theTaskSlotsAreTheMiddleRowWithoutItsCentre() throws ReflectiveOperationException {
+        assertArrayEqualsInts(new int[] {9, 10, 11, 12, 14, 15, 16, 17}, taskSlots());
     }
 
     @Test
@@ -173,19 +173,19 @@ class ActivityGuiTest {
     }
 
     @Test
-    void theTaskRowRoutesToTaskZeroThroughSix() {
-        for (int raw = 10; raw <= 16; raw++) {
-            assertEquals(raw - 10, ActivityGui.taskSlot(raw), "raw slot " + raw);
+    void theTaskRowRoutesToItsTasks() {
+        for (int raw = 9; raw <= 12; raw++) {
+            assertEquals(raw - 9, ActivityGui.taskSlot(raw), "raw slot " + raw);
+            assertEquals(raw - 5, ActivityGui.taskSlot(raw + 5), "raw slot " + (raw + 5));
         }
     }
 
     @Test
     void everyOtherSlotRoutesToNothing() {
-        for (int raw = 0; raw <= 9; raw++) {
+        assertEquals(-1, ActivityGui.taskSlot(13));
+        for (int raw = 0; raw <= 8; raw++) {
             assertEquals(-1, ActivityGui.taskSlot(raw), "raw slot " + raw);
-        }
-        for (int raw = 17; raw <= 26; raw++) {
-            assertEquals(-1, ActivityGui.taskSlot(raw), "raw slot " + raw);
+            assertEquals(-1, ActivityGui.taskSlot(raw + 18), "raw slot " + (raw + 18));
         }
         assertEquals(-1, ActivityGui.taskSlot(-999));
     }
@@ -801,13 +801,13 @@ class ActivityGuiTest {
             assertEquals(Material.EXPERIENCE_BOTTLE, inventory.getItem(3).getType());
             assertEquals(Material.NETHER_STAR, inventory.getItem(4).getType());
             assertEquals(Material.EXPERIENCE_BOTTLE, inventory.getItem(5).getType());
-            assertEquals(Material.GRAY_DYE, inventory.getItem(10).getType());
-            assertEquals(message("gui.hidden-task-name"), Lines.plain(inventory.getItem(10).getItemMeta().getDisplayName()));
+            assertEquals(Material.GRAY_DYE, inventory.getItem(9).getType());
+            assertEquals(message("gui.hidden-task-name"), Lines.plain(inventory.getItem(9).getItemMeta().getDisplayName()));
             assertEquals(Material.GRAY_STAINED_GLASS_PANE, inventory.getItem(13).getType());
             assertEquals(message("gui.filler-name"), Lines.plain(inventory.getItem(0).getItemMeta().getDisplayName()));
-            assertTrue(inventory.getItem(10).getItemMeta().getItemFlags().containsAll(Set.of(
+            assertTrue(inventory.getItem(9).getItemMeta().getItemFlags().containsAll(Set.of(
                 ItemFlag.HIDE_ENCHANTS, ItemFlag.HIDE_ATTRIBUTES, ItemFlag.HIDE_STORED_ENCHANTS)));
-            var attributes = inventory.getItem(10).getItemMeta().getAttributeModifiers();
+            var attributes = inventory.getItem(9).getItemMeta().getAttributeModifiers();
             assertTrue(attributes == null || attributes.isEmpty());
         }
 
@@ -815,13 +815,13 @@ class ActivityGuiTest {
         void revealReplacesTheHiddenItemAndPlaysFeedbackOnlyOnce() {
             Inventory inventory = open();
             String id = data().tasks().get(0);
-            assertTrue(click(10).isCancelled());
+            assertTrue(click(9).isCancelled());
             assertTrue(data().isRevealed(id));
-            assertEquals(Material.PAPER, inventory.getItem(10).getType());
-            assertEquals(id, inventory.getItem(10).getItemMeta().getDisplayName());
-            assertFalse(inventory.getItem(10).getItemMeta().getLore().isEmpty());
+            assertEquals(Material.PAPER, inventory.getItem(9).getType());
+            assertEquals(id, inventory.getItem(9).getItemMeta().getDisplayName());
+            assertFalse(inventory.getItem(9).getItemMeta().getLore().isEmpty());
             assertEquals(2, player.getHeardSounds().size());
-            assertTrue(click(10).isCancelled());
+            assertTrue(click(9).isCancelled());
             assertEquals(2, player.getHeardSounds().size());
             assertSame(inventory, player.getOpenInventory().getTopInventory());
         }
@@ -832,16 +832,16 @@ class ActivityGuiTest {
             TestManagers.dailyRewards(manager, Map.of("vip", new RewardEntry(1, "Diamond", List.of(),
                 List.of(new RewardEntry.Item("DIAMOND", 3)))));
             open();
+            click(9);
             click(10);
-            click(11);
             assertFalse(data().dailyRewardClaimed());
             assertFalse(player.getInventory().contains(Material.DIAMOND));
 
-            click(12);
+            click(11);
             assertTrue(data().dailyRewardClaimed());
             assertTrue(player.getInventory().contains(Material.DIAMOND, 3));
             assertNotNull(Lines.plain(player.nextMessage()));
-            click(12);
+            click(11);
             assertEquals(3, player.getInventory().all(Material.DIAMOND).values().stream()
                 .mapToInt(ItemStack::getAmount).sum());
         }
@@ -849,22 +849,22 @@ class ActivityGuiTest {
         @Test
         void staleDailyDrawRepaintsBarsAndEveryTask() {
             open();
-            click(10);
+            click(9);
             String revealed = data().tasks().get(0);
             manager.recordAction(player.getUniqueId(), revealed, 1);
             Inventory inventory = open();
             assertEquals(1, data().dailyPoints());
             data().reset(manager.getConfiguration().currentKeys().week(), "2000-01-01");
 
-            click(11);
+            click(10);
 
             assertEquals(Material.EXPERIENCE_BOTTLE, inventory.getItem(3).getType());
             assertEquals(manager.getConfiguration().messages().get("gui.daily-bar-name", Arg.text("points", 0), Arg.text("max", 10)),
                 inventory.getItem(3).getItemMeta().getDisplayName());
             assertEquals(Material.NETHER_STAR, inventory.getItem(4).getType());
             assertEquals(Material.EXPERIENCE_BOTTLE, inventory.getItem(5).getType());
-            assertEquals(Material.GRAY_DYE, inventory.getItem(10).getType());
-            assertEquals(Material.PAPER, inventory.getItem(11).getType());
+            assertEquals(Material.GRAY_DYE, inventory.getItem(9).getType());
+            assertEquals(Material.PAPER, inventory.getItem(10).getType());
             assertEquals(Material.GRAY_STAINED_GLASS_PANE, inventory.getItem(13).getType());
             assertEquals(0, data().dailyPoints());
         }
@@ -875,12 +875,12 @@ class ActivityGuiTest {
             String removed = data().tasks().get(0);
             TestManagers.unload(manager, removed);
 
-            assertTrue(click(10).isCancelled());
+            assertTrue(click(9).isCancelled());
 
             assertFalse(data().tasks().contains(removed));
             assertTrue(data().revealed().isEmpty());
-            assertEquals(Material.GRAY_DYE, inventory.getItem(10).getType());
-            assertEquals(Material.GRAY_STAINED_GLASS_PANE, inventory.getItem(12).getType());
+            assertEquals(Material.GRAY_DYE, inventory.getItem(9).getType());
+            assertEquals(Material.GRAY_STAINED_GLASS_PANE, inventory.getItem(11).getType());
             assertTrue(player.getHeardSounds().isEmpty());
         }
 
@@ -897,10 +897,10 @@ class ActivityGuiTest {
         @Test
         void ignoresOtherInventoriesAndPlayersWithoutUsePermission() {
             player.openInventory(server.createInventory(null, 27));
-            assertFalse(click(10).isCancelled());
+            assertFalse(click(9).isCancelled());
             open();
             permissions.setPermission("activity.use", false);
-            assertTrue(click(10).isCancelled());
+            assertTrue(click(9).isCancelled());
             assertTrue(data().revealed().isEmpty());
             assertTrue(player.getHeardSounds().isEmpty());
         }
@@ -981,13 +981,13 @@ class ActivityGuiTest {
                 activity("d", 1, 1, 0), activity("e", 1, 1, 0), activity("f", 1, 1, 0), activity("g", 1, 1, 0),
                 activity("h", 1, 1, 0), activity("i", 1, 1, 0), activity("j", 1, 1, 0));
             Inventory inventory = open();
-            click(10);
+            click(9);
             click(4);
 
             assertEquals(message("reroll-done"), Lines.plain(player.nextMessage()));
             assertEquals(1, data().rerolls());
             assertTrue(data().revealed().isEmpty());
-            assertEquals(Material.GRAY_DYE, inventory.getItem(10).getType());
+            assertEquals(Material.GRAY_DYE, inventory.getItem(9).getType());
             assertEquals(manager.getConfiguration().messages().get("gui.reroll-lore-left", Arg.text("left", 0), Arg.text("max", 1)),
                 inventory.getItem(4).getItemMeta().getLore().get(0));
 
@@ -1044,8 +1044,8 @@ class ActivityGuiTest {
                 }
             });
             open();
-            click(10);
-            click(10);
+            click(9);
+            click(9);
             assertEquals(3, player.getHeardSounds().size());
             assertTrue(dispatched.isEmpty());
             server.getScheduler().performOneTick();
@@ -1054,7 +1054,7 @@ class ActivityGuiTest {
             gui.onQuit(new PlayerQuitEvent(player, (net.kyori.adventure.text.Component) null,
                 PlayerQuitEvent.QuitReason.DISCONNECTED));
             open();
-            click(10);
+            click(9);
             server.getScheduler().performOneTick();
             assertEquals(List.of("Steve", "Steve"), dispatched);
         }
@@ -1067,9 +1067,9 @@ class ActivityGuiTest {
             set(ActivityConfiguration.class, manager.getConfiguration(), "itemPathsUsable", true);
             try (MockedStatic<TLibsItems> items = mockStatic(TLibsItems.class)) {
                 items.when(() -> TLibsItems.item("m.material.icon")).thenReturn(new ItemStack(Material.EMERALD));
-                assertEquals(Material.EMERALD, gui.build(player).getItem(10).getType());
+                assertEquals(Material.EMERALD, gui.build(player).getItem(9).getType());
                 items.when(() -> TLibsItems.item("m.material.icon")).thenReturn(new ItemStack(Material.AIR));
-                assertEquals(Material.PAPER, gui.build(player).getItem(10).getType());
+                assertEquals(Material.PAPER, gui.build(player).getItem(9).getType());
             }
 
             configure(new ActivityDef("a", "Custom", Material.PAPER, "ia.test:icon", 1, 1, 0));
@@ -1077,9 +1077,9 @@ class ActivityGuiTest {
             set(ActivityConfiguration.class, manager.getConfiguration(), "itemsAdderUsable", true);
             try (MockedStatic<ItemsAdderItems> items = mockStatic(ItemsAdderItems.class)) {
                 items.when(() -> ItemsAdderItems.item("test:icon")).thenReturn(new ItemStack(Material.DIAMOND));
-                assertEquals(Material.DIAMOND, gui.build(player).getItem(10).getType());
+                assertEquals(Material.DIAMOND, gui.build(player).getItem(9).getType());
                 items.when(() -> ItemsAdderItems.item("test:icon")).thenReturn(null);
-                assertEquals(Material.PAPER, gui.build(player).getItem(10).getType());
+                assertEquals(Material.PAPER, gui.build(player).getItem(9).getType());
             }
         }
     }

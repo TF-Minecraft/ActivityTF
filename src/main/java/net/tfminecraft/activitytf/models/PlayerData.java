@@ -15,7 +15,7 @@ import java.util.function.Predicate;
 
 public class PlayerData {
 
-    public static final int TASKS_PER_DAY = 7;
+    public static final int TASKS_PER_DAY = 8;
 
     private final Map<String, Integer> daily = new ConcurrentHashMap<>();
 
@@ -38,6 +38,11 @@ public class PlayerData {
     private volatile int rerolls;
 
     private volatile boolean dailyRewardClaimed;
+
+    private volatile int activeMinutes;
+
+    /** Today's point for being active is paid. */
+    private volatile boolean dailyPointPaid;
 
     public PlayerData(String weekKey, String dayKey) {
         this.weekKey = weekKey;
@@ -88,6 +93,7 @@ public class PlayerData {
             pending.clear();
             rerolls = 0;
             dailyRewardClaimed = false;
+            clearActive();
             this.weekKey = weekKey;
             changed = true;
         }
@@ -100,6 +106,7 @@ public class PlayerData {
             pending.clear();
             rerolls = 0;
             dailyRewardClaimed = false;
+            clearActive();
             this.dayKey = dayKey;
             changed = true;
         }
@@ -174,6 +181,41 @@ public class PlayerData {
             awarded < earned ? Recorded.WEEKLY_CLAMPED : Recorded.RECORDED);
     }
 
+    /** Counts an active minute. True once {@code needed} are reached and today's point is still unpaid. */
+    public boolean addActiveMinute(int needed) {
+        activeMinutes++;
+        return !dailyPointPaid && activeMinutes >= needed;
+    }
+
+    /** Pays the point for being active, inside today's points and the share left for non-votes. */
+    public RecordResult creditActive(int earned, int max, int dailyMax, int nonVoteMax, List<Integer> milestones) {
+        int budget = Math.min(dailyMax - dailyPoints, nonVoteMax - (dailyPoints - votePoints));
+        int before = points;
+        addPoints(Math.min(earned, Math.max(0, budget)), max);
+        int awarded = points - before;
+        dailyPoints += awarded;
+        dailyPointPaid = awarded > 0;
+        return new RecordResult(awarded, due(points, before, milestones).size(), Recorded.RECORDED);
+    }
+
+    private void clearActive() {
+        activeMinutes = 0;
+        dailyPointPaid = false;
+    }
+
+    public int activeMinutes() {
+        return activeMinutes;
+    }
+
+    public boolean dailyPointPaid() {
+        return dailyPointPaid;
+    }
+
+    public void setActive(int minutes, boolean paid) {
+        activeMinutes = Math.max(0, minutes);
+        dailyPointPaid = paid;
+    }
+
     public void addPoints(int p, int max) {
         points = (int) Math.max(0, Math.min(max, (long) points + p));
     }
@@ -210,6 +252,7 @@ public class PlayerData {
         clearTasks();
         pending.clear();
         rerolls = 0;
+        clearActive();
         if (!dayKey.equals(this.dayKey) || !weekKey.equals(this.weekKey)) {
             dailyRewardClaimed = false;
         }

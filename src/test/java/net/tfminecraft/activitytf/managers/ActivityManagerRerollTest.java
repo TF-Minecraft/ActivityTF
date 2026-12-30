@@ -53,7 +53,7 @@ class ActivityManagerRerollTest {
     }
 
     @Test
-    void aRerollReplacesAllSevenTasksAndLeavesThemUnrevealed() {
+    void aRerollReplacesAllTasksAndLeavesThemUnrevealed() {
         ActivityManager manager = TestManagers.manager(defs(20));
         TestManagers.storeLoaded(manager);
         TestManagers.rerollsPerDay(manager, 1);

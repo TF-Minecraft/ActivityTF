@@ -816,4 +816,22 @@ class PlayerStoreTest {
             return yaml.getInt("players." + id + ".points");
         }
     }
+
+    @Test
+    void activeMinutesSurviveARestart() {
+        UUID uuid = UUID.randomUUID();
+        PlayerData data = new PlayerData("w", "d");
+        data.setActive(4, false);
+        PlayerData paid = new PlayerData("w", "d");
+        paid.setActive(12, true);
+        UUID other = UUID.randomUUID();
+        YamlConfiguration yaml = PlayerStore.snapshot(Map.of(uuid, data, other, paid));
+
+        PlayerData read = PlayerStore.readEntry(yaml.getConfigurationSection("players"), uuid.toString(), 50, 10,
+            id -> true);
+        assertEquals(4, read.activeMinutes());
+        assertFalse(read.dailyPointPaid());
+        assertTrue(PlayerStore.readEntry(yaml.getConfigurationSection("players"), other.toString(), 50, 10,
+            id -> true).dailyPointPaid());
+    }
 }

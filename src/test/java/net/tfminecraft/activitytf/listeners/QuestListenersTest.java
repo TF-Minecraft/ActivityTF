@@ -2,6 +2,7 @@ package net.tfminecraft.activitytf.listeners;
 
 import net.tfminecraft.activitytf.config.ActivityConfiguration;
 import net.tfminecraft.activitytf.managers.ActivityManager;
+import net.momirealms.customfishing.api.event.FishingResultEvent;
 import net.tfminecraft.research.event.ResearchCompleteEvent;
 import net.tfminecraft.simplefactions.events.PlayerProvinceEnterEvent;
 import org.bukkit.Server;
@@ -158,6 +159,30 @@ class QuestListenersTest {
         listener.getValue().handle(new ResearchCompleteEvent(researcher, true));
         assertEquals(1, warnings.size());
         assertTrue(warnings.get(0).contains("Could not read the player"));
+    }
+
+    @Test
+    void anEventWithAWantedResultCreditsOnlyThatResult() {
+        ActivityManager manager = mock(ActivityManager.class);
+        PluginManager pluginManager = mock(PluginManager.class);
+        List<String> warnings = new ArrayList<>();
+        Plugin plugin = plugin(pluginManager, warnings);
+        assertTrue(NamedEventHook.register(plugin, getClass().getClassLoader(), FishingResultEvent.class.getName(),
+            "SUCCESS", "catch_fish", manager));
+        var listener = org.mockito.ArgumentCaptor.forClass(NamedEventHook.class);
+        verify(pluginManager).registerEvent(eq(FishingResultEvent.class), listener.capture(),
+            eq(EventPriority.MONITOR), any(), eq(plugin), eq(true));
+        UUID uuid = UUID.randomUUID();
+        Player angler = player(uuid);
+
+        listener.getValue().handle(new FishingResultEvent(angler, FishingResultEvent.Result.FAILURE));
+        verify(manager, never()).recordAction(any(), any(), anyInt());
+        listener.getValue().handle(new FishingResultEvent(angler, FishingResultEvent.Result.SUCCESS));
+        verify(manager, times(1)).recordAction(uuid, "catch_fish", 1);
+
+        assertFalse(NamedEventHook.register(plugin, getClass().getClassLoader(),
+            ResearchCompleteEvent.class.getName(), "SUCCESS", "x", manager), "it has no getResult()");
+        assertEquals(1, warnings.size());
     }
 
     @Test

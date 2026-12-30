@@ -260,14 +260,14 @@ class ActivityConfigurationTest {
     }
 
     @Test
-    void theDailyCeilingIsTheSevenLowestCapsNotAllOfThem() {
-        assertEquals(7, ActivityConfiguration.dailyCeiling(caps(40, 1), 40, 10));
+    void theDailyCeilingIsTheEightLowestCapsNotAllOfThem() {
+        assertEquals(8, ActivityConfiguration.dailyCeiling(caps(40, 1), 40, 10));
     }
 
     @Test
     void theDailyCeilingTakesTheLowestCapsNotTheFirstOnes() {
-        List<Integer> caps = new ArrayList<>(List.of(9, 9, 9, 1, 1, 1, 1, 1, 1, 1));
-        assertEquals(7, ActivityConfiguration.dailyCeiling(caps, 10, 100));
+        List<Integer> caps = new ArrayList<>(List.of(9, 9, 9, 1, 1, 1, 1, 1, 1, 1, 1));
+        assertEquals(8, ActivityConfiguration.dailyCeiling(caps, 11, 100));
     }
 
     @Test
@@ -304,11 +304,11 @@ class ActivityConfigurationTest {
     }
 
     @Test
-    void theWarningCountsTheDrawItNotSeven() {
+    void theWarningCountsTheDrawNotAlwaysEight() {
         assertTrue(ActivityConfiguration.unreachableWarning(caps(3, 1), 3, 10, 100)
             .startsWith("A day's 3 drawn tasks"));
         assertTrue(ActivityConfiguration.unreachableWarning(caps(40, 1), 40, 10, 100)
-            .startsWith("A day's 7 drawn tasks"));
+            .startsWith("A day's 8 drawn tasks"));
     }
 
     @Test

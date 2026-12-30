@@ -29,6 +29,7 @@ import net.tfminecraft.activitytf.commands.ActivityCommand;
 import net.tfminecraft.activitytf.gui.ActivityGui;
 import net.tfminecraft.activitytf.gui.ReferralGui;
 import net.tfminecraft.activitytf.hooks.PlaceholderHook;
+import net.tfminecraft.activitytf.listeners.BlockTaskListener;
 import net.tfminecraft.activitytf.listeners.BreedListener;
 import net.tfminecraft.activitytf.listeners.CraftListener;
 import net.tfminecraft.activitytf.listeners.CreatureKillListener;
@@ -122,7 +123,7 @@ class ActivityPluginTest {
         assertTrue(server.dispatchCommand(server.getConsoleSender(), "activity"));
         assertNotNull(server.getConsoleSender().nextMessage());
         server.getScheduler().performOneTick();
-        assertEquals(Set.of(JoinListener.class, CraftListener.class, BreedListener.class,
+        assertEquals(Set.of(JoinListener.class, CraftListener.class, BreedListener.class, BlockTaskListener.class,
             CreatureKillListener.class, ActivityGui.class, ActivityCommand.class,
             ReferralListener.class, ReturnListener.class, ReferralGui.class), listeners());
         UUID uuid = UUID.randomUUID();
@@ -193,7 +194,7 @@ class ActivityPluginTest {
     void optionalPluginsRegisterTheirListenersOnTheNextTickAndTheOwnedExpansionIsRemovedAtShutdown() throws Exception {
         for (String name : List.of("VotingPlugin", "MusicalInstruments", "geiger_counter", "MMOCore", "MMOItems",
             "VFBuilders", "RPCharacters", "InteractibleFurniture", "SimpleFactions", "AdvancedCrafting", "Archaeo",
-            "MarketBlock", "Games", "Cooking", "BreweryX", "Research", "Recycler")) {
+            "MarketBlock", "Games", "Cooking", "BreweryX", "Research", "Recycler", "TFMCCore", "CustomFishing")) {
             MockBukkit.createMockPlugin(name);
         }
         LocalExpansionManager expansions = installPlaceholderApi();
@@ -211,12 +212,12 @@ class ActivityPluginTest {
             "GeigerListener", "ProfessionXpListener", "MmoItemsStationListener", "VehicleBuildListener",
             "CharacterChatListener", "InjuryListener", "ProfessionUpgradeListener", "FurnitureListener", "BattleListener",
             "AdvancedCraftListener", "ArchaeologyListener", "MarketSaleListener", "CasinoWinListener", "DishCookedListener",
-            "BreweryListener", "NamedEventHook"), listeners().stream().map(Class::getSimpleName).collect(Collectors.toSet()));
+            "BreweryListener", "NamedEventHook", "BlockTaskListener"), listeners().stream().map(Class::getSimpleName).collect(Collectors.toSet()));
         assertInstanceOf(PlaceholderHook.class, expansions.getExpansion("activity"));
         var player = server.addPlayer("Steve");
         ActivityManager.getInstance().getStore().get(player.getUniqueId()).addPoints(5, 50);
         assertEquals("5", PlaceholderAPI.setPlaceholders(player, "%activity_points%"));
-        assertEquals(18, logs.stream().filter(line -> line.startsWith("Hooked into ")).count());
+        assertEquals(20, logs.stream().filter(line -> line.startsWith("Hooked into ")).count());
 
         server.getPluginManager().disablePlugin(plugin);
 

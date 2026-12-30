@@ -24,7 +24,7 @@ class PlayerDataDealTest {
     }
 
     @Test
-    void moreGuaranteedTasksThanADayHoldsAreCutToSeven() {
+    void moreGuaranteedTasksThanADayHoldsAreCutToEight() {
         List<String> all = ids("g", 9);
 
         List<String> drawn = PlayerData.draw(all, all, List.of(), 3, new Random(1));
@@ -42,7 +42,7 @@ class PlayerDataDealTest {
     }
 
     @Test
-    void toppingUpDropsUnknownTasksAndStopsAtSeven() {
+    void toppingUpDropsUnknownTasksAndStopsAtEight() {
         PlayerData data = new PlayerData(0, 0, "w", "d", 0, Map.of(), List.of("old", "a0"), List.of("old"));
         List<String> all = ids("a", 12);
 
@@ -100,7 +100,7 @@ class PlayerDataDealTest {
 
     @Test
     void guaranteedProfessionTasksUseUpTheProfessionSlots() {
-        List<String> drawn = PlayerData.draw(List.of("p0", "p1", "a", "b", "c", "d", "e", "f"), List.of("p0"),
+        List<String> drawn = PlayerData.draw(List.of("p0", "p1", "a", "b", "c", "d", "e", "f", "g"), List.of("p0"),
             List.of("p0", "p1"), 1, new Random(7));
 
         assertFalse(drawn.contains("p1"), "a second profession task was dealt for one slot");

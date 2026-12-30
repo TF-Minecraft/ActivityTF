@@ -62,7 +62,8 @@ public class PlaceholderHook extends PlaceholderExpansion {
             case "percent":
                 return String.valueOf(points * 100L / config.barMax());
             case "claimable":
-                return String.valueOf(currentWeek ? data.claimable(config.milestones()) : 0);
+                return String.valueOf((currentWeek ? data.claimable(config.milestones()) : 0)
+                    + manager.kept().count(player.getUniqueId()));
             case "daily_points":
                 return String.valueOf(currentWeek && data.dayKey().equals(keys.day())
                     ? Math.min(data.dailyPoints(), config.dailyMax()) : 0);

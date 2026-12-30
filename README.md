@@ -2,7 +2,7 @@
 
 > Daily activities and weekly rewards for TF-Minecraft.
 
-ActivityTF gives players a rotating set of things to do across the server. Each day's activity menu contains seven tasks to reveal, with progress feeding into a weekly reward bar. It brings exploration, crafting, roleplay, and community participation together in one place.
+ActivityTF gives players a rotating set of things to do across the server. Each day's activity menu contains eight tasks to reveal, with progress feeding into a weekly reward bar. It brings exploration, crafting, roleplay, and community participation together in one place.
 
 Tasks only start earning activity credit once revealed, giving players a reason to check their daily selection before heading out.
 

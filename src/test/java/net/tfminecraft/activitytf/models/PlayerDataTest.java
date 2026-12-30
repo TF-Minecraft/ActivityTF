@@ -747,7 +747,7 @@ class PlayerDataTest {
     }
 
     @Test
-    void aDrawIsSevenDistinctIdsOutOfMany() {
+    void aDrawIsEightDistinctIdsOutOfMany() {
         List<String> drawn = PlayerData.draw(ids(30), List.of(), new Random(7));
 
         assertEquals(PlayerData.TASKS_PER_DAY, drawn.size());
@@ -939,7 +939,7 @@ class PlayerDataTest {
     @Test
     void aPersistedDrawWithoutTheGuaranteedIdGainsItAndKeepsTheRest() {
         PlayerData data = new PlayerData(0, 0, WEEK, DAY, 0, java.util.Map.of(),
-            List.of("a0", "a1", "a2", "a3", "a4", "a5", "a6"), List.of("a1", "a2"));
+            List.of("a0", "a1", "a2", "a3", "a4", "a5", "a6", "a7"), List.of("a1", "a2"));
 
         assertTrue(data.ensureTasks(ids(30), List.of("a9"), new Random(4)));
 
@@ -947,7 +947,7 @@ class PlayerDataTest {
         assertTrue(data.tasks().contains("a9"));
         assertTrue(data.tasks().containsAll(List.of("a1", "a2")), "a revealed task was taken over");
         assertEquals(Set.of("a1", "a2"), data.revealed(), "a revealed flag was lost");
-        assertEquals(6, data.tasks().stream().filter(id -> !id.equals("a9")).count());
+        assertEquals(7, data.tasks().stream().filter(id -> !id.equals("a9")).count());
     }
 
     @Test
@@ -1146,4 +1146,27 @@ class PlayerDataTest {
         assertEquals(selected,data.tasks());
     }
 
+
+    @Test
+    void thePointForBeingActiveStaysInsideTheDayAndIsPaidOnce() {
+        PlayerData data = new PlayerData(5, 10, WEEK, DAY, 0, java.util.Map.of());
+        assertFalse(data.addActiveMinute(2));
+        assertTrue(data.addActiveMinute(2));
+        assertEquals(0, data.creditActive(1, 50, 10, 10, List.of()).pointsAwarded(), "the day is full");
+        assertEquals(0, data.creditActive(1, 50, 20, 10, List.of()).pointsAwarded(), "the rest is for votes");
+        assertTrue(data.addActiveMinute(2), "it is still unpaid");
+
+        assertEquals(new RecordResult(1, 1, Recorded.RECORDED), data.creditActive(1, 50, 20, 20, List.of(6)));
+
+        assertEquals(6, data.points());
+        assertEquals(11, data.dailyPoints());
+        assertTrue(data.dailyPointPaid());
+        assertFalse(data.addActiveMinute(2));
+        data.reset(WEEK, DAY);
+        assertEquals(0, data.activeMinutes());
+        assertFalse(data.dailyPointPaid());
+        data.setActive(3, true);
+        data.roll("another week", DAY);
+        assertEquals(0, data.activeMinutes());
+    }
 }

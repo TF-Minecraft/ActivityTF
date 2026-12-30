@@ -265,6 +265,10 @@ public class ActivityCommand implements CommandExecutor, TabCompleter, Listener 
         messages().send(sender, "admin.check-keys", Arg.text("week", data.weekKey()),
             Arg.text("day", data.dayKey()));
         checkReturn(sender, target.getUniqueId());
+        int kept = manager.kept().count(target.getUniqueId());
+        if (kept > 0) {
+            messages().send(sender, "admin.check-kept", Arg.text("count", kept));
+        }
 
         List<String> tasks = today ? data.tasks() : List.of();
         if (tasks.isEmpty()) {
