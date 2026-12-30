@@ -330,6 +330,13 @@ public class PlayerStore {
                 return false;
             }
 
+            if (config.lockHeld()) {
+                plugin.getLogger().severe("Not writing " + FILE + ": the rewards last week left are not saved yet,"
+                    + " and this file still has the points they come from.");
+                dirty = true;
+                return false;
+            }
+
             if (seq < lastWritten) {
                 return false;
             }

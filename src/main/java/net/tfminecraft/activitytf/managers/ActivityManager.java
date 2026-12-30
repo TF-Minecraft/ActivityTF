@@ -159,8 +159,8 @@ public class ActivityManager {
             playtime.cancel();
             playtime = null;
         }
-        store.shutdown();
         saveKept();
+        store.shutdown();
         returns.shutdown();
         referrals.shutdown();
         instance = null;

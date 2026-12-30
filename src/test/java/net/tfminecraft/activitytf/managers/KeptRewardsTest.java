@@ -259,6 +259,7 @@ class KeptRewardsTest {
         TestPlayer player = join("Late");
         aWeekAgo();
         played(player.getUniqueId(), 12, 0, lastWeek);
+        assertTrue(manager().getStore().saveNow());
         saving(KeptRewards.FILE, false);
         Path lock = folder.resolve(ActivityConfiguration.REWARD_LOCK_FILE);
 
@@ -269,9 +270,16 @@ class KeptRewardsTest {
         assertTrue(Files.readString(lock).contains(lastWeek), "a crash now ends the old week again");
         minutes(1);
         assertTrue(Files.readString(lock).contains(lastWeek));
+        assertFalse(manager().getStore().saveNow(), "the reset points must not reach the disk before the rewards");
+        assertTrue(Files.readString(folder.resolve(PlayerStore.FILE)).contains("points: 12"));
+        rewards(NEW);
+        manager().reload();
+        assertTrue(manager().getConfiguration().rewardPool("pool_b").isEmpty(), "a reload keeps this week's rewards");
 
         saving(KeptRewards.FILE, true);
         minutes(1);
+        assertTrue(Files.readString(lock).contains("IRON_INGOT"));
+        assertTrue(manager().getStore().saveNow());
         assertTrue(Files.readString(lock).contains(thisWeek));
         assertTrue(Files.readString(folder.resolve(KeptRewards.FILE)).contains(player.getUniqueId().toString()));
     }

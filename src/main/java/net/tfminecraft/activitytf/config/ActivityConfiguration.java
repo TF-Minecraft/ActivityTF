@@ -102,7 +102,7 @@ public class ActivityConfiguration {
     private WeekEnd weekEnd = (week, rewards, table) -> true;
 
     // What the last week left is not saved, so its lock stays on disk: after a crash that week is ended again.
-    private boolean lockHeld;
+    private volatile boolean lockHeld;
 
     private volatile String rewardWeek;
 
@@ -277,7 +277,9 @@ public class ActivityConfiguration {
      */
     synchronized boolean lockRewards(File file, String week, boolean applyNow) {
         String staged = stagedSnapshot.saveToString();
-        YamlConfiguration lock = applyNow ? null : readLock(file, week);
+        // A held lock is not on disk yet, so a reload keeps the active rewards instead of taking config.yml's.
+        YamlConfiguration lock = applyNow ? null
+            : lockHeld && week.equals(rewardWeek) ? activeSnapshot : readLock(file, week);
         if (lock != null) {
             rewardWeek = week;
             if (lock.saveToString().equals(staged)) {
@@ -327,6 +329,11 @@ public class ActivityConfiguration {
         if (rewardWeek != null && rewardWeek.compareTo(next) < 0) {
             lockHeld = !weekEnd.ended(rewardWeek, activeSnapshot, activeRewards());
         }
+    }
+
+    /** True while what the last week left is not saved. The players' new week must not reach the disk before it. */
+    public boolean lockHeld() {
+        return lockHeld;
     }
 
     /** Writes this week's lock once what the last week left is saved. */
