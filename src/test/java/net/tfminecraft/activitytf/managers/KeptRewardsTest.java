@@ -339,6 +339,21 @@ class KeptRewardsTest {
     }
 
     @Test
+    void aFixedRewardPaidTwiceNeedsRoomForItsStacksOnly() throws Exception {
+        TestPlayer player = join("Stacks");
+        aWeekAgo();
+        played(player.getUniqueId(), 20, 10, lastWeek);
+        for (int slot = 0; slot < 35; slot++) {
+            player.getInventory().setItem(slot, new ItemStack(Material.DIRT, 64));
+        }
+
+        assertEquals(1, manager().claim(player), "two times 3 diamonds are one stack");
+
+        assertEquals(6, count(player, Material.DIAMOND));
+        assertEquals(0, kept(player));
+    }
+
+    @Test
     void aFailedSaveNeitherPaysNorLosesAReward() throws Exception {
         TestPlayer player = join("Disk");
         aWeekAgo();
@@ -414,6 +429,13 @@ class KeptRewardsTest {
         assertTrue(said(staff).stream().anyMatch(line -> line.contains("Unclaimed rewards from earlier weeks: 3")));
         staff.performCommand("activity check Staff");
         assertFalse(said(staff).stream().anyMatch(line -> line.contains("Unclaimed rewards")));
+
+        played(player.getUniqueId(), 0, 0, thisWeek);
+        restart();
+        staff.performCommand("activity check Twice");
+        List<String> afterReset = said(staff);
+        assertTrue(afterReset.stream().anyMatch(line -> line.contains("has no activity data")));
+        assertTrue(afterReset.stream().anyMatch(line -> line.contains("Unclaimed rewards from earlier weeks: 3")));
     }
 
     @Test

@@ -573,9 +573,12 @@ public class ActivityManager {
     private int slots(int milestone, ActivityConfiguration.RewardTable table, Map<String, List<RewardEntry>> pools) {
         RewardEntry fixed = table.drops().get(milestone);
         String pool = poolOf(fixed);
-        int times = pool == null || table.multiplierPools().contains(pool) ? table.multiplier() : 1;
-        List<RewardEntry> options = pool == null ? List.of(fixed) : pools.get(pool);
-        return times * options.stream().mapToInt(this::requiredSlots).max().orElse(0);
+        if (pool == null) {
+            // One payout of a multiplied amount, so its stacks fill up; a pool is drawn that many times instead.
+            return requiredSlots(fixed, table.multiplier());
+        }
+        int draws = table.multiplierPools().contains(pool) ? table.multiplier() : 1;
+        return draws * pools.get(pool).stream().mapToInt(this::requiredSlots).max().orElse(0);
     }
 
     private SpinPayer payer(Player player) {
@@ -896,11 +899,15 @@ public class ActivityManager {
     }
 
     int requiredSlots(RewardEntry entry) {
+        return requiredSlots(entry, 1);
+    }
+
+    private int requiredSlots(RewardEntry entry, int multiplier) {
         int slots = 0;
         for (RewardEntry.Item item : entry.items()) {
             ItemStack stack = resolveRewardItem(item.path());
             int max = usable(stack) ? Math.max(1, stack.getMaxStackSize()) : 64;
-            slots += (item.amount() + max - 1) / max;
+            slots += (item.amount() * multiplier + max - 1) / max;
         }
         return slots;
     }

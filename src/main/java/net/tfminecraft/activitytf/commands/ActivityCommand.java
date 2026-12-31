@@ -221,6 +221,13 @@ public class ActivityCommand implements CommandExecutor, TabCompleter, Listener 
         return data != null && data.weekKey().equals(keys.week()) && data.dayKey().equals(keys.day());
     }
 
+    private void checkKept(CommandSender sender, UUID uuid) {
+        int kept = manager.kept().count(uuid);
+        if (kept > 0) {
+            messages().send(sender, "admin.check-kept", Arg.text("count", kept));
+        }
+    }
+
     // Keep the existing legacy text representation, formatting, and exact-string comparisons.
     @SuppressWarnings("deprecation")
     private void handleCheck(CommandSender sender, String[] args) {
@@ -238,6 +245,7 @@ public class ActivityCommand implements CommandExecutor, TabCompleter, Listener 
         PlayerData data = manager.getStore().peek(target.getUniqueId());
         if (data == null) {
             messages().send(sender, "admin.check-no-data", Arg.text("player", player));
+            checkKept(sender, target.getUniqueId());
             return;
         }
 
@@ -265,10 +273,7 @@ public class ActivityCommand implements CommandExecutor, TabCompleter, Listener 
         messages().send(sender, "admin.check-keys", Arg.text("week", data.weekKey()),
             Arg.text("day", data.dayKey()));
         checkReturn(sender, target.getUniqueId());
-        int kept = manager.kept().count(target.getUniqueId());
-        if (kept > 0) {
-            messages().send(sender, "admin.check-kept", Arg.text("count", kept));
-        }
+        checkKept(sender, target.getUniqueId());
 
         List<String> tasks = today ? data.tasks() : List.of();
         if (tasks.isEmpty()) {
