@@ -14,6 +14,7 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -103,7 +104,9 @@ public class PlayerStore {
             return;
         }
 
-        players.put(uuid, parse(entry, config.barMax(), config.dailyMax(), id -> config.activity(id) != null,
+        // Right after a reset that the server was off for, the last week's milestones can lie above bar.max.
+        int max = Math.max(config.barMax(), Collections.max(config.milestones()));
+        players.put(uuid, parse(entry, max, config.dailyMax(), id -> config.activity(id) != null,
             config.activity("vote")));
     }
 
@@ -163,6 +166,7 @@ public class PlayerStore {
         List<String> unpaid = new ArrayList<>(entry.getStringList("unpaid"));
         unpaid.removeIf(known.negate());
         data.setUnpaid(unpaid);
+        data.setActive(entry.getInt("active-minutes"), entry.getBoolean("active-point-paid"));
         data.setVotePoints(entry.contains("vote-points") ? entry.getInt("vote-points")
             : vote == null ? 0 : vote.worth(daily.getOrDefault(vote.id(), 0)));
         return data;
@@ -211,6 +215,11 @@ public class PlayerStore {
 
     public PlayerData peek(UUID uuid) {
         return players.get(uuid);
+    }
+
+    /** Everyone's data as it was last used: a player who has not been seen since keeps their old week. */
+    public Map<UUID, PlayerData> all() {
+        return Collections.unmodifiableMap(players);
     }
 
     public void markDirty() {
@@ -283,7 +292,7 @@ public class PlayerStore {
             PlayerData data = entry.getValue();
             if (data.points() == 0 && data.claimedPoints() == 0 && data.dailyPoints() == 0
                 && data.daily().isEmpty() && data.tasks().isEmpty() && data.rerolls() == 0
-                && !data.dailyRewardClaimed() && data.pending().isEmpty()) {
+                && !data.dailyRewardClaimed() && data.pending().isEmpty() && data.activeMinutes() == 0) {
                 continue;
             }
 
@@ -300,6 +309,10 @@ public class PlayerStore {
             yaml.set(path + ".daily", new LinkedHashMap<>(data.daily()));
             yaml.set(path + ".tasks", new ArrayList<>(data.tasks()));
             yaml.set(path + ".revealed", new ArrayList<>(new TreeSet<>(data.revealed())));
+            if (data.activeMinutes() > 0) {
+                yaml.set(path + ".active-minutes", data.activeMinutes());
+                yaml.set(path + ".active-point-paid", data.dailyPointPaid());
+            }
             if (!data.pending().isEmpty()) {
                 yaml.set(path + ".pending", new TreeMap<>(data.pending()));
             }
@@ -314,6 +327,13 @@ public class PlayerStore {
         synchronized (saveLock) {
             if (!loaded) {
                 plugin.getLogger().warning("Not writing " + FILE + ": it was never loaded.");
+                return false;
+            }
+
+            if (config.lockHeld()) {
+                plugin.getLogger().severe("Not writing " + FILE + ": the rewards last week left are not saved yet,"
+                    + " and this file still has the points they come from.");
+                dirty = true;
                 return false;
             }
 

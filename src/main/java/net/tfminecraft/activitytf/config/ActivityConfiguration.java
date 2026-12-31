@@ -90,6 +90,20 @@ public class ActivityConfiguration {
                               Map<String, RewardEntry> daily) {
     }
 
+    /**
+     * Told that a week is over while its rewards are still the active ones, before the next week's replace them.
+     * Returns false while what that week left is not saved.
+     */
+    @FunctionalInterface
+    public interface WeekEnd {
+        boolean ended(String week, YamlConfiguration rewards, RewardTable table);
+    }
+
+    private WeekEnd weekEnd = (week, rewards, table) -> true;
+
+    // What the last week left is not saved, so its lock stays on disk: after a crash that week is ended again.
+    private volatile boolean lockHeld;
+
     private volatile String rewardWeek;
 
     private volatile boolean rewardsPending;
@@ -97,6 +111,9 @@ public class ActivityConfiguration {
     private RewardTable stagedRewards;
 
     private YamlConfiguration stagedSnapshot;
+
+    // What the active rewards were parsed from.
+    private YamlConfiguration activeSnapshot;
 
     private boolean quiet;
 
@@ -149,6 +166,10 @@ public class ActivityConfiguration {
 
     private volatile int afkMinutes;
 
+    private volatile int dailyPointMinutes;
+
+    private volatile int dailyPoints;
+
     public ActivityConfiguration(JavaPlugin plugin) {
         this.plugin = plugin;
         this.messages = new Messages(plugin);
@@ -177,8 +198,12 @@ public class ActivityConfiguration {
         warnIfVoteShareMisfits();
 
         synchronized (this) {
+            String week = currentKeys().week();
+            endWeek(week);
             stageRewards(config);
-            lockRewards(lockFile(), currentKeys().week(), false);
+            if (!resumeEndedWeek(lockFile(), week)) {
+                lockRewards(lockFile(), week, false);
+            }
         }
 
         String itemPathProblem = itemPathWarning(pluginPathConfigured || !craftPaths.isEmpty(),
@@ -214,6 +239,8 @@ public class ActivityConfiguration {
             CLICK_COMMANDS_PER_CLICK_DEFAULT, 1, 50);
 
         afkMinutes = Math.max(0, config.getInt("playtime.afk-minutes", 5));
+        dailyPointMinutes = clamped(config, DAILY_POINT_MINUTES_PATH, 0, 0, 1440);
+        dailyPoints = clamped(config, DAILY_POINT_POINTS_PATH, 0, 0, dailyMax);
 
         if (config.contains("playtime.afk-minutes") && !activities.containsKey("playtime")) {
             log().warning("playtime.afk-minutes is set but there is no 'playtime' activity"
@@ -250,33 +277,31 @@ public class ActivityConfiguration {
      */
     synchronized boolean lockRewards(File file, String week, boolean applyNow) {
         String staged = stagedSnapshot.saveToString();
-        YamlConfiguration lock = applyNow ? null : readLock(file, week);
+        // A held lock is not on disk yet, so a reload keeps the active rewards instead of taking config.yml's.
+        YamlConfiguration lock = applyNow ? null
+            : lockHeld && week.equals(rewardWeek) ? activeSnapshot : readLock(file, week);
         if (lock != null) {
             rewardWeek = week;
             if (lock.saveToString().equals(staged)) {
                 useRewards(stagedRewards);
+                activeSnapshot = stagedSnapshot;
                 rewardsPending = false;
                 return true;
             }
-            quiet = true;
-            try {
-                parseRewards(lock);
-            } finally {
-                quiet = false;
-            }
-            rewardsPending = true;
+            useLocked(lock);
             log().info("The rewards in config.yml differ from the ones locked for the week of " + week
                 + " - this week keeps the locked rewards, and config.yml's apply from the reset on "
                 + nextReset(week) + ". Run /activity rewards apply to use them now.");
             return true;
         }
 
-        boolean saved = writeLock(file, week, stagedSnapshot);
+        boolean saved = !lockHeld && writeLock(file, week, stagedSnapshot);
         if (!saved && applyNow) {
             return false;
         }
         boolean newWeek = rewardWeek != null && !rewardWeek.equals(week);
         useRewards(stagedRewards);
+        activeSnapshot = stagedSnapshot;
         rewardWeek = week;
         rewardsPending = false;
         if (newWeek) {
@@ -285,12 +310,86 @@ public class ActivityConfiguration {
         return saved;
     }
 
+    private void useLocked(YamlConfiguration lock) {
+        quiet = true;
+        try {
+            parseRewards(lock);
+        } finally {
+            quiet = false;
+        }
+        activeSnapshot = lock;
+        rewardsPending = true;
+    }
+
+    public void onWeekEnd(WeekEnd weekEnd) {
+        this.weekEnd = weekEnd;
+    }
+
+    private void endWeek(String next) {
+        if (rewardWeek != null && rewardWeek.compareTo(next) < 0) {
+            lockHeld = !weekEnd.ended(rewardWeek, activeSnapshot, activeRewards());
+        }
+    }
+
+    /** True while what the last week left is not saved. The players' new week must not reach the disk before it. */
+    public boolean lockHeld() {
+        return lockHeld;
+    }
+
+    /** Writes this week's lock once what the last week left is saved. */
+    public synchronized void saveHeldLock() {
+        if (lockHeld) {
+            lockHeld = false;
+            writeLock(lockFile(), rewardWeek, activeSnapshot);
+        }
+    }
+
+    /**
+     * The first load after the server was off across a reset: the old week stays active until the player data is
+     * there to be looked through, then {@link #rollRewardWeek} ends it like any other.
+     */
+    synchronized boolean resumeEndedWeek(File file, String week) {
+        String locked = rewardWeek != null || !file.isFile() ? null
+            : YamlConfiguration.loadConfiguration(file).getString("week");
+        YamlConfiguration lock = locked == null || locked.compareTo(week) >= 0 ? null : readLock(file, locked);
+        if (lock == null) {
+            return false;
+        }
+        rewardWeek = locked;
+        int max = barMax;
+        try {
+            // Its milestones were valid then; a lower bar.max since must not drop any.
+            barMax = Integer.MAX_VALUE;
+            useLocked(lock);
+        } finally {
+            barMax = max;
+        }
+        return true;
+    }
+
+    /** Parses rewards saved from an earlier week, without warnings and without touching the active ones. */
+    public synchronized RewardTable parseEarlierRewards(ConfigurationSection saved) {
+        RewardTable active = activeRewards();
+        int max = barMax;
+        quiet = true;
+        try {
+            // Their milestones were valid then; a lower bar.max since must not drop any.
+            barMax = Integer.MAX_VALUE;
+            return parseRewards(rewardSnapshot(saved));
+        } finally {
+            quiet = false;
+            barMax = max;
+            useRewards(active);
+        }
+    }
+
     /** Called with each player-week roll; locks the staged rewards once the week has changed. */
     public void rollRewardWeek(String week) {
         String locked = rewardWeek;
         if (locked != null && !locked.equals(week)) {
             synchronized (this) {
                 if (!week.equals(rewardWeek)) {
+                    endWeek(week);
                     lockRewards(lockFile(), week, false);
                 }
             }
@@ -337,7 +436,7 @@ public class ActivityConfiguration {
 
     // Everything that decides what a claim pays. bar.milestones is copied as read (jar default included),
     // the rest only where config.yml sets it, so a lock never picks up the jar's example rewards.
-    static YamlConfiguration rewardSnapshot(ConfigurationSection config) {
+    public static YamlConfiguration rewardSnapshot(ConfigurationSection config) {
         YamlConfiguration snapshot = new YamlConfiguration();
         snapshot.set("bar.milestones", config.getIntegerList("bar.milestones"));
         for (String path : List.of(REWARDS_PATH, DAILY_REWARD_GROUPS_PATH)) {
@@ -354,7 +453,7 @@ public class ActivityConfiguration {
         return snapshot;
     }
 
-    private static Map<String, Object> plainSection(ConfigurationSection section) {
+    public static Map<String, Object> plainSection(ConfigurationSection section) {
         Map<String, Object> values = new LinkedHashMap<>();
         for (String key : keys(section)) {
             Object value = section.get(key);
@@ -404,6 +503,8 @@ public class ActivityConfiguration {
         return LocalDate.parse(week).plusWeeks(1) + String.format(Locale.ROOT, " %02d:00", resetHour);
     }
 
+    static final String DAILY_POINT_MINUTES_PATH = "daily-point.active-minutes";
+    static final String DAILY_POINT_POINTS_PATH = "daily-point.points";
     static final String REROLLS_PER_DAY_PATH = "reroll.per-day";
     static final String REROLL_MAX_POINTS_PATH = "reroll.max-points";
     static final String PROFESSION_SLOTS_PATH = "draw.profession-slots";
@@ -1430,6 +1531,15 @@ public class ActivityConfiguration {
 
     public int afkMinutes() {
         return afkMinutes;
+    }
+
+    /** Active minutes a day that earn {@link #dailyPoints()}; 0 when the daily point is off. */
+    public int dailyPointMinutes() {
+        return dailyPoints == 0 ? 0 : dailyPointMinutes;
+    }
+
+    public int dailyPoints() {
+        return dailyPoints;
     }
 
     public Keys currentKeys() {

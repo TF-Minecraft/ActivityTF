@@ -2,6 +2,7 @@ package net.tfminecraft.activitytf.managers;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.InventoryView;
 import org.bukkit.inventory.ItemStack;
@@ -19,6 +20,8 @@ import net.tfminecraft.activitytf.models.RecordResult;
 import net.tfminecraft.activitytf.models.Recorded;
 import net.tfminecraft.activitytf.models.ReturnData;
 import net.tfminecraft.activitytf.models.RewardEntry;
+import net.tfminecraft.activitytf.store.KeptRewards;
+import net.tfminecraft.activitytf.store.KeptRewards.Kept;
 import net.tfminecraft.activitytf.store.PlayerStore;
 import net.tfminecraft.activitytf.utils.ItemPath;
 import net.tfminecraft.activitytf.utils.Utils;
@@ -29,6 +32,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -55,6 +59,7 @@ public class ActivityManager {
     private final JavaPlugin plugin;
     private final ActivityConfiguration config;
     private final PlayerStore store;
+    private final KeptRewards kept;
     private final ReferralManager referrals;
     private final ReturnManager returns;
 
@@ -84,6 +89,8 @@ public class ActivityManager {
         this.plugin = plugin;
         this.config = new ActivityConfiguration(plugin);
         this.store = new PlayerStore(plugin, config);
+        this.kept = new KeptRewards(plugin);
+        config.onWeekEnd(this::weekEnded);
         this.referrals = new ReferralManager(plugin, this);
         this.returns = new ReturnManager(plugin, this);
     }
@@ -110,6 +117,9 @@ public class ActivityManager {
     public void initialize() {
         config.load();
         store.load();
+        kept.load(config::parseEarlierRewards);
+        // If the server was off across the reset, last week ends here, now that the players are loaded.
+        config.rollRewardWeek(config.currentKeys().week());
         store.startAutoSave();
         startPlaytime();
         referrals.initialize();
@@ -128,8 +138,16 @@ public class ActivityManager {
                     continue;
                 }
                 recordAction(player.getUniqueId(), "playtime", 1);
+                recordActiveMinute(player.getUniqueId());
             }
+            saveKept();
         }, MINUTE_TICKS, MINUTE_TICKS);
+    }
+
+    private void saveKept() {
+        if (kept.saveIfDirty() && store.isLoaded()) {
+            config.saveHeldLock();
+        }
     }
 
     static Duration afkThreshold(int minutes) {
@@ -141,6 +159,7 @@ public class ActivityManager {
             playtime.cancel();
             playtime = null;
         }
+        saveKept();
         store.shutdown();
         returns.shutdown();
         referrals.shutdown();
@@ -153,6 +172,10 @@ public class ActivityManager {
 
     public PlayerStore getStore() {
         return store;
+    }
+
+    public KeptRewards kept() {
+        return kept;
     }
 
     public ReferralManager referrals() {
@@ -217,12 +240,34 @@ public class ActivityManager {
 
         int dailyBefore = data.dailyPoints();
         RecordResult result = gated
-            ? data.record(amount, def, config.barMax(), config.dailyMax(),
-                config.activity("vote") == null ? config.dailyMax() : config.nonVoteDailyMax(),
-                config.milestones())
+            ? data.record(amount, def, config.barMax(), config.dailyMax(), nonVoteMax(), config.milestones())
             : data.recordForced(amount, def, config.barMax(), config.milestones());
         boolean filledToday = gated && dailyBefore < config.dailyMax() && data.dailyPoints() >= config.dailyMax();
         return credited(uuid, data, result, def.display(), filledToday);
+    }
+
+    private int nonVoteMax() {
+        return config.activity("vote") == null ? config.dailyMax() : config.nonVoteDailyMax();
+    }
+
+    /** Counts an active minute towards the day's point for being active, and pays it when it is due. */
+    void recordActiveMinute(UUID uuid) {
+        int needed = config.dailyPointMinutes();
+        if (needed <= 0) {
+            return;
+        }
+        PlayerData data = store.get(uuid);
+        store.markDirty();
+        if (!data.addActiveMinute(needed)) {
+            return;
+        }
+        RecordResult result = data.creditActive(config.dailyPoints(), config.barMax(), config.dailyMax(),
+            nonVoteMax(), config.milestones());
+        credited(uuid, data, result, config.messages().part("active-point-source"),
+            data.dailyPoints() >= config.dailyMax());
+        if (returns.phase(uuid) == ReturnData.Phase.OPEN) {
+            returns.onProgress(uuid, "daily-point", result.pointsAwarded(), false);
+        }
     }
 
     public RecordResult recordPoints(UUID uuid, int points) {
@@ -446,7 +491,108 @@ public class ActivityManager {
             return 0;
         }
 
+        // Rolls the week first, so what was left of the last one is already kept.
         PlayerData data = store.get(player.getUniqueId());
+        KeptClaim earlier = claimKept(player);
+        return earlier.stopped() ? earlier.paid() : earlier.paid() + claimThisWeek(player, data);
+    }
+
+    /** Keeps what players reached and did not claim in the week that just ended. */
+    private boolean weekEnded(String week, YamlConfiguration rewards, ActivityConfiguration.RewardTable table) {
+        if (!store.isLoaded()) {
+            // Nobody's points are known. The week ends at the first start that can read them.
+            return false;
+        }
+        Map<UUID, List<Integer>> due = new LinkedHashMap<>();
+        store.all().forEach((uuid, data) -> {
+            List<Integer> left = PlayerData.due(data.points(), data.claimedPoints(), table.milestones());
+            if (data.weekKey().equals(week) && !left.isEmpty()) {
+                due.put(uuid, left);
+            }
+        });
+        if (kept.keep(week, rewards, table, due)) {
+            plugin.getLogger().info("The activity week of " + week + " is over: kept "
+                + due.values().stream().mapToInt(List::size).sum() + " unclaimed rewards for " + due.size()
+                + " players.");
+        }
+        return kept.saved();
+    }
+
+    private record KeptClaim(int paid, boolean stopped) {
+    }
+
+    /**
+     * Hands over the rewards kept from earlier weeks, one by one. Stops at the first that has no room or fails, so
+     * nothing else is paid by that click; a reward that is not configured only holds up itself.
+     */
+    private KeptClaim claimKept(Player player) {
+        Messages messages = config.messages();
+        UUID uuid = player.getUniqueId();
+        int paid = 0;
+        for (Kept one : kept.of(uuid)) {
+            ActivityConfiguration.RewardTable table = kept.table(one);
+            List<Integer> milestone = List.of(one.milestone());
+            Map<String, List<RewardEntry>> pools = new HashMap<>();
+            for (String pool : neededPools(milestone, table.drops())) {
+                pools.put(pool, runnableEntries(table.pools().getOrDefault(pool, List.of()), player.getName()));
+            }
+            if (pools.values().stream().anyMatch(List::isEmpty)) {
+                messages.send(player, "reward-unconfigured");
+                continue;
+            }
+            String refused = referrals.getConfiguration().ignoredWorld(player.getWorld().getName())
+                ? "return.wrong-world"
+                : ReturnManager.freeSlots(player) < slots(one.milestone(), table, pools) ? "return.no-room"
+                : !kept.take(uuid, one) ? "reward-failed" : null;
+            if (refused != null) {
+                messages.send(player, refused);
+                return new KeptClaim(paid, true);
+            }
+            Payout payout = payMilestones(milestone, table.drops(), table.multiplier(), table.multiplierPools(),
+                pools::get, ActivityManager::draw, payer(player),
+                Utils.safeForLog(player.getName()) + "/" + uuid, plugin.getLogger());
+            plugin.getLogger().info("ACTIVITY-AUDIT sender=" + Utils.quotedForLog(player.getName()) + " uuid=" + uuid
+                + " action=claim-kept week=" + one.rewards() + " milestone=" + one.milestone() + " result="
+                + (payout.failed() ? payout.paid() == 0 ? "failed" : "part-paid" : "paid"));
+            if (payout.paid() == 0) {
+                kept.putBack(uuid, one);
+            }
+            paid += payout.paid();
+            if (payout.failed()) {
+                messages.send(player, "reward-failed");
+                return new KeptClaim(paid, true);
+            }
+        }
+        if (paid > 0) {
+            playSound(player, config.barCompleteSound());
+        }
+        return new KeptClaim(paid, false);
+    }
+
+    // Room for the largest reward, so a full inventory is refused before anything is drawn.
+    private int slots(int milestone, ActivityConfiguration.RewardTable table, Map<String, List<RewardEntry>> pools) {
+        RewardEntry fixed = table.drops().get(milestone);
+        String pool = poolOf(fixed);
+        if (pool == null) {
+            // One payout of a multiplied amount, so its stacks fill up; a pool is drawn that many times instead.
+            return requiredSlots(fixed, table.multiplier());
+        }
+        int draws = table.multiplierPools().contains(pool) ? table.multiplier() : 1;
+        return draws * pools.get(pool).stream().mapToInt(this::requiredSlots).max().orElse(0);
+    }
+
+    private SpinPayer payer(Player player) {
+        return (milestone, drawn, itemMultiplier) -> {
+            if (!dispatchRewards(player, drawn, "milestone " + milestone, itemMultiplier)) {
+                return false;
+            }
+            config.messages().sendPaid(player, "reward-claimed", Arg.trusted("reward", drawn.display()));
+            return true;
+        };
+    }
+
+    private int claimThisWeek(Player player, PlayerData data) {
+        Messages messages = config.messages();
         List<Integer> due = PlayerData.due(data.points(), data.claimedPoints(), config.milestones());
         if (due.isEmpty()) {
             return 0;
@@ -496,14 +642,7 @@ public class ActivityManager {
         }
 
         Payout payout = payMilestones(due, drops, config.rewardMultiplier(), config.multiplierPools(),
-            pools, ActivityManager::draw,
-            (milestone, drawn, itemMultiplier) -> {
-                if (!dispatchRewards(player, drawn, "milestone " + milestone, itemMultiplier)) {
-                    return false;
-                }
-                messages.sendPaid(player, "reward-claimed", Arg.trusted("reward", drawn.display()));
-                return true;
-            },
+            pools, ActivityManager::draw, payer(player),
             Utils.safeForLog(player.getName()) + "/" + player.getUniqueId(), plugin.getLogger());
         int paid = payout.paid();
         boolean spinFailed = payout.failed();
@@ -760,11 +899,15 @@ public class ActivityManager {
     }
 
     int requiredSlots(RewardEntry entry) {
+        return requiredSlots(entry, 1);
+    }
+
+    private int requiredSlots(RewardEntry entry, int multiplier) {
         int slots = 0;
         for (RewardEntry.Item item : entry.items()) {
             ItemStack stack = resolveRewardItem(item.path());
             int max = usable(stack) ? Math.max(1, stack.getMaxStackSize()) : 64;
-            slots += (item.amount() + max - 1) / max;
+            slots += (item.amount() * multiplier + max - 1) / max;
         }
         return slots;
     }
@@ -1035,7 +1178,10 @@ public class ActivityManager {
 
     public void onJoin(Player player) {
         PlayerData data = tasks(player.getUniqueId());
-        if (data.claimable(config.milestones()) > 0) {
+        int waiting = kept.count(player.getUniqueId());
+        if (waiting > 0) {
+            config.messages().send(player, "kept-rewards", Arg.text("count", waiting));
+        } else if (data.claimable(config.milestones()) > 0) {
             config.messages().send(player, "reward-ready");
         }
     }

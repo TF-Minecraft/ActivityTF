@@ -48,7 +48,7 @@ public class ActivityGui implements Listener {
     private static final int REFERRAL_SLOT = 22;
     private static final int RETURN_SLOT = 21;
 
-    private static final int[] TASK_SLOTS = {10, 11, 12, 13, 14, 15, 16};
+    private static final int[] TASK_SLOTS = {9, 10, 11, 12, 14, 15, 16, 17};
 
     private static final int PROGRESS_BAR_LENGTH = 20;
 
@@ -97,7 +97,7 @@ public class ActivityGui implements Listener {
 
         inventory.setItem(DAILY_BAR_SLOT, dailyBarItem(config, messages, data));
         inventory.setItem(REROLL_SLOT, rerollItem(config, messages, data, player));
-        inventory.setItem(BAR_SLOT, barItem(config, messages, data));
+        inventory.setItem(BAR_SLOT, barItem(config, messages, data, player));
 
         for (int slot = 0; slot < TASK_SLOTS.length; slot++) {
             ItemStack task = taskItem(config, messages, data, slot);
@@ -214,13 +214,18 @@ public class ActivityGui implements Listener {
         }
     }
 
-    private ItemStack barItem(ActivityConfiguration config, Messages messages, PlayerData data) {
+    private ItemStack barItem(ActivityConfiguration config, Messages messages, PlayerData data, Player player) {
         List<Integer> milestones = config.milestones();
         String bar = Bar.render(data.points(), config.barMax(), config.barLength(), milestones);
 
         List<String> lore = new ArrayList<>();
         lore.add(Utils.colorize(bar));
         lore.add(" ");
+        int kept = manager.kept().count(player.getUniqueId());
+        if (kept > 0) {
+            lore.add(messages.get("gui.kept-rewards", Arg.text("count", kept)));
+            lore.add(" ");
+        }
         lore.addAll(weeklyRewardLore(messages, data, milestones, config.milestoneDrops(),
             config.rewardMultiplier(), config.multiplierPools(), config::rewardPool, config::poolDisplayName));
 
@@ -401,9 +406,16 @@ public class ActivityGui implements Listener {
         int dailyPoints = Math.min(data.dailyPoints(), config.dailyMax());
         String bar = Bar.render(dailyPoints, config.dailyMax(), config.barLength());
 
+        List<String> lore = new ArrayList<>(List.of(Utils.colorize(bar),
+            dailyBarLore(messages, dailyPoints, config.dailyMax())));
+        if (config.dailyPointMinutes() > 0) {
+            lore.add(messages.get(data.dailyPointPaid() ? "gui.active-point-done" : "gui.active-point",
+                Arg.text("points", config.dailyPoints()), Arg.text("target", config.dailyPointMinutes()),
+                Arg.text("count", Math.min(data.activeMinutes(), config.dailyPointMinutes()))));
+        }
         return item(Material.EXPERIENCE_BOTTLE,
             messages.get("gui.daily-bar-name", Arg.text("points", dailyPoints), Arg.text("max", config.dailyMax())),
-            List.of(Utils.colorize(bar), dailyBarLore(messages, dailyPoints, config.dailyMax())));
+            lore);
     }
 
     static String dailyBarLore(Messages messages, int dailyPoints, int dailyMax) {
@@ -586,7 +598,7 @@ public class ActivityGui implements Listener {
         Messages messages = config.messages();
         top.setItem(DAILY_BAR_SLOT, dailyBarItem(config, messages, data));
         top.setItem(REROLL_SLOT, rerollItem(config, messages, data, player));
-        top.setItem(BAR_SLOT, barItem(config, messages, data));
+        top.setItem(BAR_SLOT, barItem(config, messages, data, player));
         top.setItem(RETURN_SLOT, orFiller(returnItem(messages, player), messages));
         for (int slot = 0; slot < TASK_SLOTS.length; slot++) {
             top.setItem(TASK_SLOTS[slot], taskOrFiller(config, data, slot));
@@ -654,7 +666,7 @@ public class ActivityGui implements Listener {
             return;
         }
         event.getView().getTopInventory().setItem(BAR_SLOT,
-            barItem(config, config.messages(), manager.getStore().get(player.getUniqueId())));
+            barItem(config, config.messages(), manager.getStore().get(player.getUniqueId()), player));
     }
 
     @EventHandler

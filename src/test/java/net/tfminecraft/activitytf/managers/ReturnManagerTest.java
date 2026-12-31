@@ -652,6 +652,16 @@ class ReturnManagerTest {
         assertTrue(heard(staff, "claimed [minutes]"));
     }
 
+    @Test
+    void theDaysPointForBeingActiveCountsTowardsThePoints() {
+        TestPlayer player = back("Back", 28);
+        assertTrue(returns.start(player));
+        for (int minute = 0; minute < 10; minute++) {
+            fixture.manager.recordActiveMinute(player.getUniqueId());
+        }
+        assertEquals(1, data(player).progress(ReturnGoal.POINTS));
+    }
+
     // ---- files and settings ------------------------------------------------------------------
 
     @Test

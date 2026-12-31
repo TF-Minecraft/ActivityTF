@@ -9,7 +9,9 @@ first-points-today: "Your daily tasks fill your weekly bar for free rewards, up 
 # Sent once, when today's points reach bar.daily-max. The day resets at midnight, server time; {zone} is the server's zone.
 daily-max-reached: { type: success, text: "<bold>Daily tasks done!</bold> <text>You've earned today's <val>{max}</val> points. Tasks still tick off, but they give points again after the daily reset (<val>00:00 {zone}</val>). Come back tomorrow for more." }
 points-granted-source: "Bonus"
+active-point-source: "Active Today"
 reward-ready: { type: reward, text: "<bold>Reward Ready!</bold> <text>Open <accent>/activity</accent> to claim." }
+kept-rewards: { type: reward, text: "<bold>Reward Ready!</bold> <text>You still have <val>{count}</val> unclaimed reward(s) from earlier weeks. Open <accent>/activity</accent> to claim." }
 reward-claimed: { type: reward, text: "<bold>Claimed</bold> <text>You received <val>{reward}</val>." }
 # These two stay type info: an error is not repeated within half a second, and each one stands for its own failed reward.
 reward-failed: "<error>Your rewards could not be handed over. Please make a ticket."
@@ -32,6 +34,9 @@ gui:
   daily-bar-name: { theme: activity, text: "<bold>Daily Activity</bold><yellow>: </yellow><points>{points}</points><gray>/</gray><white>{max}" }
   daily-bar-lore: "Up to <val>{max}</val> points a day count toward your weekly bar."
   daily-bar-lore-full: "<success>Today's points are full.</success> New points from <val>00:00 {zone}</val>."
+  active-point: "<val>+{points}</val> for being active today: <val>{count}</val>/<val>{target}</val> minutes"
+  active-point-done: "<success>✔ +{points} for being active today"
+  kept-rewards: "<hint>Click to claim {count} reward(s) from earlier weeks"
   bar-lore-reward: "Next reward: <val>{reward}</val> at <val>{points}</val> points"
   bar-lore-next-options: "Next reward at: <val>{points}</val> points"
   bar-lore-none: "No more rewards this week"
@@ -157,6 +162,7 @@ admin:
   check-keys: { type: list, text: "<bullet>Week <val>{week}</val>, day <val>{day}</val>" }
   check-stale: { type: list, text: "<bullet><warning>Stale:</warning> stored week <val>{week}</val>, day <val>{day}</val> is not the current one. Everything here is shown as it will be after their next login." }
   check-return: { type: list, text: "<bullet>Return week: <val>{phase}</val>, last start <val>{start}</val>, {progress}, claimed <val>{claimed}</val>. Active playtime: <val>{minutes}</val> min" }
+  check-kept: { type: list, text: "<bullet>Unclaimed rewards from earlier weeks: <val>{count}</val>" }
   check-no-tasks: { type: list, text: "<bullet>No tasks drawn yet today." }
   check-task-revealed: { type: list, text: "<bullet>{slot}. <success>{activity}</success> - revealed, count <val>{count}</val>, that count is worth <val>{points}</val> points before any cap" }
   check-task-hidden: { type: list, text: "<bullet>{slot}. <muted>{activity}</muted> - hidden" }

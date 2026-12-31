@@ -433,7 +433,7 @@ public class ReturnManager {
             : ActivityManager.runnableEntries(activity.getConfiguration().rewardPool(pool), name);
     }
 
-    private static int freeSlots(Player player) {
+    static int freeSlots(Player player) {
         int free = 0;
         for (ItemStack stack : player.getInventory().getStorageContents()) {
             if (stack == null || stack.getType().isAir()) {

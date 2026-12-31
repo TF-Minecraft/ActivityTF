@@ -43,7 +43,7 @@ class ActivityManagerTasksTest {
     }
 
     @Test
-    void theDrawIsSevenDistinctLoadedIds() {
+    void theDrawIsEightDistinctLoadedIds() {
         ActivityManager manager = TestManagers.manager(defs(20));
 
         List<String> tasks = manager.tasks(UUID.randomUUID()).tasks();
@@ -271,7 +271,7 @@ class ActivityManagerTasksTest {
 
         assertTrue(after.contains(guaranteed));
         assertEquals(PlayerData.TASKS_PER_DAY, after.size());
-        assertEquals(6, after.stream().filter(before::contains).count(), "the whole draw was re-rolled");
+        assertEquals(PlayerData.TASKS_PER_DAY - 1, after.stream().filter(before::contains).count(), "the whole draw was re-rolled");
     }
 
     @Test

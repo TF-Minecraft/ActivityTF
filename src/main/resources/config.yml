@@ -2,7 +2,7 @@ reset:
   day: MONDAY      # server timezone
   hour: 0          # 0-23
 
-# Seven of these are drawn at random for each player every day and shown in
+# Eight of these are drawn at random for each player every day and shown in
 # /activity; a task earns nothing until the player clicks it to reveal it.
 # Every 'every' actions → earn 'points'. 'daily-cap' = how many times per day
 # that can happen (0 = no cap), so a day is worth at most daily-cap × points
@@ -14,8 +14,8 @@ reset:
 # credits the full worth of the count; only bar.max still holds it back.
 # daily-guaranteed: optional, default false. An activity marked true is in
 #   every player's draw every day, at a random slot like any other task; the
-#   remaining slots are filled at random as usual. Marking more than seven
-#   activities guaranteed is reported at load - the draw would then be seven of
+#   remaining slots are filled at random as usual. Marking more than eight
+#   activities guaranteed is reported at load - the draw would then be eight of
 #   them and nothing else could ever be drawn.
 # vote: one point per vote site (every: 1, points: 1), daily-cap = how many
 #   sites count per day, and always one of the day's tasks.
@@ -298,6 +298,54 @@ activities:
       - "&7"
     material: IRON_SWORD
     every: 15
+    points: 1
+    daily-cap: 2
+  # Vanilla: ores mined. Needs TFMCCore, which knows the placed ones: without it, or for an ore its drops.yml
+  # does not name, nothing counts.
+  mine_ores:
+    display: "#e6ca40&lMine Ores"
+    description:
+      - "&7Mine &a%every% &7ores."
+      - "&7Placed ores do not count."
+      - "&7Earn &a%points% &7activity point per completion."
+      - "&7"
+    material: IRON_ORE
+    every: 40
+    points: 1
+    daily-cap: 2
+  # Vanilla: logs chopped. Needs TFMCCore too.
+  chop_logs:
+    display: "#e6ca40&lChop Logs"
+    description:
+      - "&7Chop &a%every% &7logs."
+      - "&7Placed logs do not count."
+      - "&7Earn &a%points% &7activity point per completion."
+      - "&7"
+    material: OAK_LOG
+    every: 48
+    points: 1
+    daily-cap: 2
+  # Vanilla: fully grown wheat, carrots, potatoes and beetroots harvested, with or without a hoe
+  harvest_crops:
+    display: "#e6ca40&lHarvest Crops"
+    description:
+      - "&7Harvest &a%every% &7fully grown crops:"
+      - "&7wheat, carrots, potatoes or beetroots."
+      - "&7Earn &a%points% &7activity point per completion."
+      - "&7"
+    material: WHEAT
+    every: 48
+    points: 1
+    daily-cap: 2
+  # CustomFishing: successful catches
+  catch_fish:
+    display: "#e6ca40&lCatch Fish"
+    description:
+      - "&7Land &a%every% &7catches with a fishing rod."
+      - "&7Earn &a%points% &7activity point per completion."
+      - "&7"
+    material: COD
+    every: 8
     points: 1
     daily-cap: 2
   # SimpleFactions: different provinces walked into today (the first one after joining does not count)
@@ -794,7 +842,9 @@ activities:
 # reward-lock.yml, and the whole week pays from that copy. A reload or
 # restart only stages new values here; they apply at the next weekly
 # reset, so an act change can be set up mid-week without changing what
-# this week's milestones pay. /activity rewards shows the locked week and
+# this week's milestones pay. What a player reached but did not claim before
+# the reset is kept in kept-rewards.yml with that week's rewards and stays
+# claimable in /activity. /activity rewards shows the locked week and
 # whether changes are waiting; /activity rewards apply reloads and uses
 # them right away.
 rewards:
@@ -1014,3 +1064,9 @@ click-commands-per-click: 5
 # server, lower playtime's daily-cap; changing afk-minutes will not help.
 playtime:
   afk-minutes: 5     # client silent this long => the minute does not count; 0 disables the check
+
+# Points for playing at all, on top of the day's tasks and inside bar.daily-max and the non-vote share. The same
+# minutes as above count, whether or not 'playtime' is one of the day's tasks.
+daily-point:
+  active-minutes: 10 # active minutes a day before it is paid; 0 = off
+  points: 1

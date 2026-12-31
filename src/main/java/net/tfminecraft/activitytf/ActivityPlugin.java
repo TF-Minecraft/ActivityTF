@@ -7,10 +7,12 @@ import net.tfminecraft.activitytf.commands.ActivityCommand;
 import net.tfminecraft.activitytf.commands.ReferralCommand;
 import net.tfminecraft.activitytf.gui.ActivityGui;
 import net.tfminecraft.activitytf.gui.ReferralGui;
+import net.tfminecraft.activitytf.hooks.PlacedBlocks;
 import net.tfminecraft.activitytf.hooks.PlaceholderHook;
 import net.tfminecraft.activitytf.listeners.AdvancedCraftListener;
 import net.tfminecraft.activitytf.listeners.ArchaeologyListener;
 import net.tfminecraft.activitytf.listeners.BattleListener;
+import net.tfminecraft.activitytf.listeners.BlockTaskListener;
 import net.tfminecraft.activitytf.listeners.BreedListener;
 import net.tfminecraft.activitytf.listeners.BreweryListener;
 import net.tfminecraft.activitytf.listeners.CasinoWinListener;
@@ -104,9 +106,13 @@ public class ActivityPlugin extends JavaPlugin {
     }
 
     private void hookByName(String pluginName, String eventClass, String activityId) {
+        hookByName(pluginName, eventClass, null, activityId);
+    }
+
+    private void hookByName(String pluginName, String eventClass, String wanted, String activityId) {
         Plugin source = Bukkit.getPluginManager().getPlugin(pluginName);
         if (source != null && source.isEnabled() && NamedEventHook.register(this, source.getClass().getClassLoader(),
-                eventClass, activityId, ActivityManager.getInstance())) {
+                eventClass, wanted, activityId, ActivityManager.getInstance())) {
             getLogger().info("Hooked into " + pluginName + ".");
         }
     }
@@ -171,6 +177,15 @@ public class ActivityPlugin extends JavaPlugin {
 
         hookByName("Research", "net.tfminecraft.research.event.ResearchCompleteEvent", "research_complete");
         hookByName("Recycler", "net.tfminecraft.recycler.event.RecycleCompleteEvent", "recycle_item");
+        hookByName("CustomFishing", "net.momirealms.customfishing.api.event.FishingResultEvent", "SUCCESS",
+            "catch_fish");
+
+        PlacedBlocks placed = PlacedBlocks.of(Bukkit.getPluginManager().getPlugin("TFMCCore"), getLogger());
+        getServer().getPluginManager().registerEvents(
+            new BlockTaskListener(this, ActivityManager.getInstance(), placed), this);
+        if (placed.available()) {
+            getLogger().info("Hooked into TFMCCore.");
+        }
 
         if (Bukkit.getPluginManager().isPluginEnabled("AdvancedCrafting")) {
             getServer().getPluginManager().registerEvents(
